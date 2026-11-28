@@ -102,11 +102,12 @@ async def main():
         status_data = await airos_device.status()
         print("\n--- Device Status ---")
         print(f"Device Name: {status_data.host.hostname}")
-        print(f"Wireless Mode: {status_data.wireless.mode}")
+        print(f"Wireless Role: {status_data.derived.role.value}")
+        print(f"Wireless Mode: {status_data.derived.mode.value}")
         print(f"Firmware Version: {status_data.host.fwversion}")
 
-        # Fetch and display connected stations if available
-        if status_data.wireless.sta:
+        # Fetch and display connected stations (only modelled for airOS 8)
+        if isinstance(status_data, AirOS8Data) and status_data.wireless.sta:
             print("\n--- Connected Stations ---")
             for station in status_data.wireless.sta:
                 print(f"  - MAC: {station.mac}")
