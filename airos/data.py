@@ -791,3 +791,42 @@ class AirOS6Data(AirOSDataBaseClass):
     interfaces: list[Interface6]
     unms: UnmsStatus
     derived: Derived
+
+
+# GigaBeam (GBE firmware v1.x)
+# Own firmware line with a status.cgi layout close to airOS 8. Kept minimal:
+# only what is needed to identify the device and feed the common sensors.
+
+
+@dataclass
+class WirelessGBE(AirOSDataClass):
+    """Leaf definition."""
+
+    essid: str
+    frequency: int
+    distance: int  # In meters
+    polling: Polling6  # Mapped from dcap/ucap, see __pre_deserialize__
+    antenna_gain: int | None = None
+
+    @classmethod
+    def __pre_deserialize__(cls, d: dict[str, Any]) -> dict[str, Any]:
+        """Map GigaBeam polling dcap/ucap (Mbps) to dl/ul_capacity (kbps)."""
+        polling = d.get("polling") or {}
+        dcap = polling.get("dcap")
+        ucap = polling.get("ucap")
+        d["polling"] = {
+            "dl_capacity": int(dcap * 1000) if isinstance(dcap, int | float) else None,
+            "ul_capacity": int(ucap * 1000) if isinstance(ucap, int | float) else None,
+        }
+        return d
+
+
+@dataclass
+class GigaBeamData(AirOSDataBaseClass):
+    """Dataclass for GigaBeam (GBE firmware v1.x) devices."""
+
+    host: Host
+    services: Services
+    wireless: WirelessGBE
+    interfaces: list[Interface]
+    derived: Derived
