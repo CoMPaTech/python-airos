@@ -24,6 +24,7 @@ class DetectDeviceData(TypedDict):
     fw_major: int
     mac: str
     hostname: str
+    devmodel: str  # Use airos.gigabeam.is_gigabeam() to detect GigaBeam devices
 
 
 async def async_get_firmware_data(
@@ -58,5 +59,6 @@ async def async_get_firmware_data(
     return {
         "fw_major": AirOS8.get_fw_major(device_data.get("host", {}).get("fwversion")),
         "hostname": device_data.get("host", {}).get("hostname"),
+        "devmodel": device_data.get("host", {}).get("devmodel"),
         "mac": AirOS8.get_mac(device_data.get("interfaces", []))["mac"],
     }

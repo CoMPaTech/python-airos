@@ -61,6 +61,7 @@ import aiohttp
 import asyncio
 from airos.airos6 import AirOS6, AirOS6Data
 from airos.airos8 import AirOS8, AirOS8Data
+from airos.gigabeam import AirOSGigaBeam, GigaBeamData, is_gigabeam
 from airos.helpers import DetectDeviceData, async_get_firmware_data
 
 
@@ -80,10 +81,13 @@ async def main():
     }
 
     device_data: DetectDeviceData = await async_get_firmware_data(**conn_data)
-    airos_class: type[AirOS8 | AirOS6] = AirOS8
-    AirOSDataDetect = AirOS8Data | AirOS6Data
+    airos_class: type[AirOS8 | AirOS6 | AirOSGigaBeam] = AirOS8
+    AirOSDataDetect = AirOS8Data | AirOS6Data | GigaBeamData
 
-    if device_data["fw_major"] == 6:
+    # GigaBeam runs its own firmware line (v1.x), detect it by model first
+    if is_gigabeam(device_data["devmodel"]):
+        airos_class = AirOSGigaBeam
+    elif device_data["fw_major"] == 6:
         airos_class = AirOS6
 
     # Initialize the AirOS device object.
@@ -98,11 +102,12 @@ async def main():
         status_data = await airos_device.status()
         print("\n--- Device Status ---")
         print(f"Device Name: {status_data.host.hostname}")
-        print(f"Wireless Mode: {status_data.wireless.mode}")
+        print(f"Wireless Role: {status_data.derived.role.value}")
+        print(f"Wireless Mode: {status_data.derived.mode.value}")
         print(f"Firmware Version: {status_data.host.fwversion}")
 
-        # Fetch and display connected stations if available
-        if status_data.wireless.sta:
+        # Fetch and display connected stations (only modelled for airOS 8)
+        if isinstance(status_data, AirOS8Data) and status_data.wireless.sta:
             print("\n--- Connected Stations ---")
             for station in status_data.wireless.sta:
                 print(f"  - MAC: {station.mac}")
