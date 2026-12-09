@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- Initial support for airMAX GigaBeam devices (#291). GigaBeam runs its own firmware line (v1.x, not airOS 6/8), so it gets a separate `AirOSGigaBeam` class with a minimal `GigaBeamData` model (host, services, interfaces and the common wireless values; `polling.dcap`/`ucap` mapped to `dl_capacity`/`ul_capacity`). Firmware update, `stakick`, `provmode` and warnings raise `AirOSNotSupportedError` until verified on a device
+- Initial support for airMAX GigaBeam devices (#291). GigaBeam runs its own firmware line (v1.x, not airOS 6/8), so it gets a separate `AirOSGigaBeam` class with a minimal `GigaBeamData` model (host, services, interfaces and the common wireless values; link capacity mapped to `polling.dl_capacity`/`ul_capacity`: the 60 GHz capacity when that radio carries the link, otherwise the 5 GHz airMAX `dcap`/`ucap`). Firmware update, `stakick`, `provmode` and warnings raise `AirOSNotSupportedError` until verified on a device
 - `is_gigabeam()` helper and `devmodel` in `async_get_firmware_data()` so callers can select the right class (GigaBeam is detected by model, not by `fw_major`)
 - GigaBeam SKUs (`GBE`, `GBE-LR`, `GBE-Plus`)
 

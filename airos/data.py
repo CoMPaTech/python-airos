@@ -797,6 +797,10 @@ class AirOS6Data(AirOSDataBaseClass):
 # Own firmware line with a status.cgi layout close to airOS 8. Kept minimal:
 # only what is needed to identify the device and feed the common sensors.
 
+# 60 GHz radio. ath0 is the regular 5 GHz airMAX radio (as on airOS 8), which
+# stays linked alongside it; ubond0 bonds both and reports the active one.
+GBE_60GHZ_IFNAME = "wlan0"
+
 
 @dataclass
 class WirelessGBE(AirOSDataClass):
@@ -810,10 +814,30 @@ class WirelessGBE(AirOSDataClass):
 
     @classmethod
     def __pre_deserialize__(cls, d: dict[str, Any]) -> dict[str, Any]:
-        """Map GigaBeam polling dcap/ucap (Mbps) to dl/ul_capacity (kbps)."""
+        """Map GigaBeam link capacity (Mbps) to polling dl/ul_capacity (kbps).
+
+        polling dcap/ucap only reflect the 5 GHz airMAX radio (ath0). When the
+        bond carries data over the 60 GHz radio (wlan0), use its capacities. Each side
+        reports its own TX capacity in prs_sta and the peer's in prs_remote;
+        downlink is AP to station, as on airOS 8.
+        """
         polling = d.get("polling") or {}
         dcap = polling.get("dcap")
         ucap = polling.get("ucap")
+
+        sta = (d.get("sta") or [{}])[0] or {}
+        if sta.get("ubond_active") == GBE_60GHZ_IFNAME:
+            local_tx = (sta.get("prs_sta") or {}).get("capacity")
+            remote_tx = ((sta.get("remote") or {}).get("prs_remote") or {}).get(
+                "capacity"
+            )
+            is_station = str(d.get("mode", "")).startswith("sta")
+            dl_cap, ul_cap = (
+                (remote_tx, local_tx) if is_station else (local_tx, remote_tx)
+            )
+            if isinstance(dl_cap, int | float) and isinstance(ul_cap, int | float):
+                dcap, ucap = dl_cap, ul_cap
+
         d["polling"] = {
             "dl_capacity": int(dcap * 1000) if isinstance(dcap, int | float) else None,
             "ul_capacity": int(ucap * 1000) if isinstance(ucap, int | float) else None,

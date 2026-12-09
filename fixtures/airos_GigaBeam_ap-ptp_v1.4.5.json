@@ -168,8 +168,8 @@
     "essid": "REDACTED",
     "frequency": 5500,
     "polling": {
-      "dl_capacity": 359000,
-      "ul_capacity": 359000
+      "dl_capacity": 539000,
+      "ul_capacity": 1078000
     }
   }
 }
