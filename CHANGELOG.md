@@ -9,6 +9,7 @@ All notable changes to this project will be documented in this file.
 - Initial support for airMAX GigaBeam devices (#291). GigaBeam runs its own firmware line (v1.x, not airOS 6/8), so it gets a separate `AirOSGigaBeam` class with a minimal `GigaBeamData` model (host, services, interfaces and the common wireless values; link capacity mapped to `polling.dl_capacity`/`ul_capacity`: the 60 GHz capacity when that radio carries the link, otherwise the 5 GHz airMAX `dcap`/`ucap`). Firmware update, `stakick`, `provmode` and warnings raise `AirOSNotSupportedError` until verified on a device
 - `is_gigabeam()` helper and `devmodel` in `async_get_firmware_data()` so callers can select the right class (GigaBeam is detected by model, not by `fw_major`)
 - GigaBeam SKUs (`GBE`, `GBE-LR`, `GBE-Plus`)
+- GigaBeam reports both radios: `wireless.radio_60ghz` and `wireless.radio_5ghz` (linked, frequency, channel width, signal, SNR, capacity, current link uptime, cumulative connected time and availability) plus `active_band`, `service_time`, `link_time`/`link_availability` and `ntpclient.last_sync`. `wireless.frequency` now follows the active radio (64800 MHz on the 60 GHz link) like the capacity does
 
 ## [0.6.16] - 2026-11-22
 

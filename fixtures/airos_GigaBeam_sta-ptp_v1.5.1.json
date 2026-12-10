@@ -155,6 +155,9 @@
       }
     }
   ],
+  "ntpclient": {
+    "last_sync": "2026-12-09 19:47:31"
+  },
   "services": {
     "airview": 1,
     "dhcp6d_stateful": false,
@@ -163,13 +166,41 @@
     "pppoe": false
   },
   "wireless": {
+    "active_band": "60ghz",
     "antenna_gain": 10,
     "distance": 86,
     "essid": "WirelessABC",
-    "frequency": 5525,
+    "frequency": 64800,
+    "link_availability": 98.33,
+    "link_time": 7693406,
     "polling": {
       "dl_capacity": 1617000,
       "ul_capacity": 1617000
-    }
+    },
+    "radio_5ghz": {
+      "availability": 98.12,
+      "channel_width": 40,
+      "connected_time": 7677368,
+      "dl_capacity": 359000,
+      "frequency": 5525,
+      "linked": true,
+      "signal": -52,
+      "snr": null,
+      "ul_capacity": 359000,
+      "uptime": 440293
+    },
+    "radio_60ghz": {
+      "availability": 95.39,
+      "channel_width": 2160,
+      "connected_time": 7463792,
+      "dl_capacity": 1617000,
+      "frequency": 64800,
+      "linked": true,
+      "signal": -60,
+      "snr": 12,
+      "ul_capacity": 1617000,
+      "uptime": 440953
+    },
+    "service_time": 7824201
   }
 }
