@@ -859,15 +859,17 @@ class RadioGBE(AirOSDataClass):
 class WirelessGBE(AirOSDataClass):
     """Leaf definition.
 
-    ``frequency`` and ``polling`` follow the radio carrying the link
-    (``active_band``) so the common sensors show the 60 GHz link when it is
-    up; ``radio_60ghz`` and ``radio_5ghz`` hold the values per radio.
+    The 60 GHz radio is the main link and the 5 GHz radio its backup, so
+    ``frequency`` and ``polling`` always describe the 60 GHz radio (as they
+    describe the main radio on airOS 8). ``polling`` is None while the 60 GHz
+    radio is not linked. ``active_band`` tells which radio carries the traffic
+    and ``radio_60ghz``/``radio_5ghz`` hold the values per radio.
     """
 
     essid: str
-    frequency: int  # MHz, of the active radio
+    frequency: int  # MHz, of the 60 GHz radio (5 GHz if not reported)
     distance: int  # In meters
-    polling: Polling6  # Capacity of the active radio, see __pre_deserialize__
+    polling: Polling6  # Capacity of the 60 GHz radio, see __pre_deserialize__
     antenna_gain: int | None = None
     active_band: GBEBand | None = None
     radio_60ghz: RadioGBE = field(default_factory=RadioGBE)
@@ -885,6 +887,10 @@ class WirelessGBE(AirOSDataClass):
         prs_sta and the peer's in prs_remote; downlink is AP to station, as on
         airOS 8. Capacities are converted to kbps.
         """
+        if "radio_60ghz" in d:
+            # Already mapped, e.g. from_dict(to_dict()) of a stored fixture
+            return d
+
         sta = (d.get("sta") or [{}])[0] or {}
         prs_sta = sta.get("prs_sta") or {}
         prs_remote = (sta.get("remote") or {}).get("prs_remote") or {}
@@ -929,20 +935,23 @@ class WirelessGBE(AirOSDataClass):
             GBE_5GHZ_IFNAME: GBEBand.GHZ_5.value,
         }.get(str(sta.get("ubond_active")))
 
-        # Common fields follow the 60 GHz radio only when it is complete
-        active = radio_5
-        if (
-            active_band == GBEBand.GHZ_60.value
-            and radio_60["dl_capacity"] is not None
-            and radio_60["ul_capacity"] is not None
-        ):
-            active = radio_60
-            if radio_60["frequency"] is not None:
-                d["frequency"] = radio_60["frequency"]
+        # Live link values of an unlinked radio are stale or absent
+        for radio in (radio_60, radio_5):
+            if not radio["linked"]:
+                radio.update(
+                    signal=None,
+                    snr=None,
+                    dl_capacity=None,
+                    ul_capacity=None,
+                    uptime=None,
+                )
 
+        # Common fields describe the main (60 GHz) radio
+        if radio_60["frequency"] is not None:
+            d["frequency"] = radio_60["frequency"]
         d["polling"] = {
-            "dl_capacity": active["dl_capacity"],
-            "ul_capacity": active["ul_capacity"],
+            "dl_capacity": radio_60["dl_capacity"],
+            "ul_capacity": radio_60["ul_capacity"],
         }
         d["active_band"] = active_band
         d["radio_60ghz"] = radio_60
