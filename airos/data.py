@@ -1,6 +1,6 @@
 """Provide mashumaro data object for AirOSData."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 import ipaddress
 import logging
@@ -791,3 +791,191 @@ class AirOS6Data(AirOSDataBaseClass):
     interfaces: list[Interface6]
     unms: UnmsStatus
     derived: Derived
+
+
+# GigaBeam (GBE firmware v1.x)
+# Own firmware line with a status.cgi layout close to airOS 8. Kept minimal:
+# only what is needed to identify the device, feed the common sensors and
+# report both radios.
+
+# 60 GHz radio. ath0 is the regular 5 GHz airMAX radio (as on airOS 8), which
+# stays linked alongside it as backup; ubond0 bonds both and reports the
+# active one in sta[].ubond_active.
+GBE_60GHZ_IFNAME = "wlan0"
+GBE_5GHZ_IFNAME = "ath0"
+
+
+class GBEBand(Enum):
+    """GigaBeam radio band."""
+
+    GHZ_5 = "5ghz"
+    GHZ_60 = "60ghz"
+
+
+def _gbe_number(value: Any) -> int | float | None:
+    """Return value when it is a (non-bool) number, else None."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return value
+
+
+def _gbe_kbps(value: Any) -> int | None:
+    """Convert a GigaBeam capacity in Mbps to kbps."""
+    number = _gbe_number(value)
+    return int(number * 1000) if number is not None else None
+
+
+def _gbe_percentage(part: Any, total: Any) -> float | None:
+    """Return part of total as a percentage, None when unknown."""
+    numerator, denominator = _gbe_number(part), _gbe_number(total)
+    if numerator is None or not denominator:
+        return None
+    return round(min(numerator / denominator, 1.0) * 100, 2)
+
+
+@dataclass
+class RadioGBE(AirOSDataClass):
+    """One GigaBeam radio: the 60 GHz primary or the 5 GHz backup link.
+
+    ``uptime`` is the current link session in seconds. ``connected_time`` is
+    the device's cumulative per-band counter (wireless.service, persists over
+    reboots) and ``availability`` that counter as a percentage of
+    ``WirelessGBE.service_time``.
+    """
+
+    linked: bool = False
+    frequency: int | None = None  # MHz
+    channel_width: int | None = None  # MHz
+    signal: int | None = None  # dBm
+    snr: int | None = None  # dB, 60 GHz only
+    dl_capacity: int | None = None  # kbps, AP to station
+    ul_capacity: int | None = None  # kbps, station to AP
+    uptime: int | None = None  # seconds
+    connected_time: int | None = None  # seconds
+    availability: float | None = None  # percentage
+
+
+@dataclass
+class WirelessGBE(AirOSDataClass):
+    """Leaf definition.
+
+    The 60 GHz radio is the main link and the 5 GHz radio its backup, so
+    ``frequency`` and ``polling`` always describe the 60 GHz radio (as they
+    describe the main radio on airOS 8). ``polling`` is None while the 60 GHz
+    radio is not linked. ``active_band`` tells which radio carries the traffic
+    and ``radio_60ghz``/``radio_5ghz`` hold the values per radio.
+    """
+
+    essid: str
+    frequency: int  # MHz, of the 60 GHz radio (5 GHz if not reported)
+    distance: int  # In meters
+    polling: Polling6  # Capacity of the 60 GHz radio, see __pre_deserialize__
+    antenna_gain: int | None = None
+    active_band: GBEBand | None = None
+    radio_60ghz: RadioGBE = field(default_factory=RadioGBE)
+    radio_5ghz: RadioGBE = field(default_factory=RadioGBE)
+    service_time: int | None = None  # seconds, cumulative wireless service
+    link_time: int | None = None  # seconds, cumulative with any radio linked
+    link_availability: float | None = None  # percentage of service_time
+
+    @classmethod
+    def __pre_deserialize__(cls, d: dict[str, Any]) -> dict[str, Any]:
+        """Build per radio data and map the active radio to the common fields.
+
+        polling dcap/ucap (Mbps) only reflect the 5 GHz airMAX radio (ath0).
+        For the 60 GHz radio (wlan0) each side reports its own TX capacity in
+        prs_sta and the peer's in prs_remote; downlink is AP to station, as on
+        airOS 8. Capacities are converted to kbps.
+        """
+        if "radio_60ghz" in d:
+            # Already mapped, e.g. from_dict(to_dict()) of a stored fixture
+            return d
+
+        sta = (d.get("sta") or [{}])[0] or {}
+        prs_sta = sta.get("prs_sta") or {}
+        prs_remote = (sta.get("remote") or {}).get("prs_remote") or {}
+        prs_info = d.get("prs_info") or {}
+        polling = d.get("polling") or {}
+        service = d.get("service") or {}
+        service_time = _gbe_number(service.get("time"))
+        is_station = str(d.get("mode", "")).startswith("sta")
+
+        local_tx = prs_sta.get("capacity")
+        remote_tx = prs_remote.get("capacity")
+        dl_60, ul_60 = (remote_tx, local_tx) if is_station else (local_tx, remote_tx)
+        # Firmware 1.5.1 names the 60 GHz counter "6g" in the remote block
+        connected_60 = service.get("60", service.get("6g"))
+
+        radio_60 = {
+            "linked": sta.get("linked_60") is True,
+            "frequency": _gbe_number(prs_info.get("frequency")),
+            "channel_width": _gbe_number(prs_info.get("chanbw")),
+            "signal": _gbe_number(prs_sta.get("rssi_data")),
+            "snr": _gbe_number(prs_sta.get("snr")),
+            "dl_capacity": _gbe_kbps(dl_60),
+            "ul_capacity": _gbe_kbps(ul_60),
+            "uptime": _gbe_number(prs_sta.get("uptime")),
+            "connected_time": _gbe_number(connected_60),
+            "availability": _gbe_percentage(connected_60, service_time),
+        }
+        radio_5 = {
+            "linked": sta.get("linked_5") is True,
+            "frequency": _gbe_number(d.get("frequency")),
+            "channel_width": _gbe_number(d.get("chanbw")),
+            "signal": _gbe_number(sta.get("signal")),
+            "dl_capacity": _gbe_kbps(polling.get("dcap")),
+            "ul_capacity": _gbe_kbps(polling.get("ucap")),
+            "uptime": _gbe_number(sta.get("uptime")),
+            "connected_time": _gbe_number(service.get("5")),
+            "availability": _gbe_percentage(service.get("5"), service_time),
+        }
+
+        active_band = {
+            GBE_60GHZ_IFNAME: GBEBand.GHZ_60.value,
+            GBE_5GHZ_IFNAME: GBEBand.GHZ_5.value,
+        }.get(str(sta.get("ubond_active")))
+
+        # Live link values of an unlinked radio are stale or absent
+        for radio in (radio_60, radio_5):
+            if not radio["linked"]:
+                radio.update(
+                    signal=None,
+                    snr=None,
+                    dl_capacity=None,
+                    ul_capacity=None,
+                    uptime=None,
+                )
+
+        # Common fields describe the main (60 GHz) radio
+        if radio_60["frequency"] is not None:
+            d["frequency"] = radio_60["frequency"]
+        d["polling"] = {
+            "dl_capacity": radio_60["dl_capacity"],
+            "ul_capacity": radio_60["ul_capacity"],
+        }
+        d["active_band"] = active_band
+        d["radio_60ghz"] = radio_60
+        d["radio_5ghz"] = radio_5
+        d["service_time"] = service_time
+        d["link_time"] = _gbe_number(service.get("link"))
+        d["link_availability"] = _gbe_percentage(service.get("link"), service_time)
+        return d
+
+
+@dataclass
+class NtpClientGBE(AirOSDataClass):
+    """NTP client state, last_sync as reported in device local time."""
+
+    last_sync: str | None = None
+
+
+@dataclass
+class GigaBeamData(AirOSDataBaseClass):
+    """Dataclass for GigaBeam (GBE firmware v1.x) devices."""
+
+    host: Host
+    services: Services
+    wireless: WirelessGBE
+    interfaces: list[Interface]
+    derived: Derived
+    ntpclient: NtpClientGBE | None = None

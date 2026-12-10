@@ -76,6 +76,9 @@ SITE_MODELS: dict[str, str] = {
     "airMAX 5 GHz, 19/20 dBi Sector": "AM-5G2",
     "airMAX 2.4 GHz, 10 dBi Omni": "AMO-2G10",
     "airMAX 2.4 GHz, 15 dBi, 120º Sector": "AM-2G15-120",
+    "airMAX GigaBeam": "GBE",
+    "airMAX GigaBeam Long-Range": "GBE-LR",
+    "airMAX GigaBeam Plus": "GBE-Plus",
 }
 
 # Manually added entries for common unofficial names

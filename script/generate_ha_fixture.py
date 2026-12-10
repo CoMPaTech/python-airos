@@ -11,14 +11,17 @@ _LOGGER = logging.getLogger(__name__)
 current_script_dir = os.path.dirname(os.path.abspath(__file__))  # noqa: PTH100, PTH120
 project_root_dir = os.path.abspath(os.path.join(current_script_dir, os.pardir))  # noqa: PTH100, PTH118
 
-if project_root_dir not in sys.path:
-    sys.path.append(project_root_dir)
+# Prepend so the checked-out code wins over an installed (older) airos package
+if project_root_dir in sys.path:
+    sys.path.remove(project_root_dir)
+sys.path.insert(0, project_root_dir)
 
 # NOTE: This assumes the airos module is correctly installed or available in the project path.
 # If not, you might need to adjust the import statement.
 from airos.airos6 import AirOS6  # noqa: E402
 from airos.airos8 import AirOS8  # noqa: E402
-from airos.data import AirOS6Data, AirOS8Data  # noqa: E402
+from airos.data import AirOS6Data, AirOS8Data, GigaBeamData  # noqa: E402
+from airos.gigabeam import AirOSGigaBeam, is_gigabeam  # noqa: E402
 
 
 def generate_airos_fixtures() -> None:
@@ -64,9 +67,12 @@ def generate_airos_fixtures() -> None:
                     )
                     raise ValueError("invalid fwversion") from exc
 
-                new_data: AirOS6Data | AirOS8Data
+                new_data: AirOS6Data | AirOS8Data | GigaBeamData
 
-                if fw_major == 6:
+                if is_gigabeam((source_data.get("host") or {}).get("devmodel")):
+                    derived_data = AirOSGigaBeam.derived_data(source_data)
+                    new_data = GigaBeamData.from_dict(derived_data)
+                elif fw_major == 6:
                     derived_data = AirOS6.derived_data(source_data)
                     new_data = AirOS6Data.from_dict(derived_data)
                 else:

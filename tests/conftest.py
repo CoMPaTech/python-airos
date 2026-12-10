@@ -10,6 +10,7 @@ import pytest
 from airos.airos6 import AirOS6
 from airos.airos8 import AirOS8
 from airos.discovery import AirOSDiscoveryProtocol
+from airos.gigabeam import AirOSGigaBeam
 
 # pylint: disable=redefined-outer-name, unnecessary-default-type-args
 
@@ -34,6 +35,15 @@ async def airos8_device(base_url: str) -> AsyncGenerator[AirOS8, None]:
     """AirOS8 device fixture."""
     session = aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar())
     instance = AirOS8(base_url, "username", "password", session, use_ssl=False)
+    yield instance
+    await session.close()
+
+
+@pytest.fixture
+async def gigabeam_device(base_url: str) -> AsyncGenerator[AirOSGigaBeam, None]:
+    """GigaBeam device fixture."""
+    session = aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar())
+    instance = AirOSGigaBeam(base_url, "username", "password", session, use_ssl=False)
     yield instance
     await session.close()
 
