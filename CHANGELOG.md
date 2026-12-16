@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Support for Ubiquiti Wave devices (Wave firmware, verified on a Wave Nano running 4.1.2 as PTP access point) through the new `AirOSWave` class returning `WaveData`, login and status only
+- `async_get_firmware_data` recognises Wave devices (which reject the airOS login) and returns a new `family` key: `"wave"` or `"airos"`
+- `Wave Nano` (`Wave-Nano`) SKU in the model map
+- Wave detection also returns `devmodel` (added to `DetectDeviceData` in 0.7.0)
+- `AirOSWave.update_check()` and `async_wave_update_check()`: ask Ubiquiti's firmware server (`fw-update.ubnt.com`, as the Wave web UI does) for a newer firmware, returns the airOS update check keys
+- `script/generate_ha_fixture.py` handles Wave raw state, fixture `airos_wave_nano_ap-ptp.json`
+
+### Changed
+
+- `status()` now uses `raw_status()` to fetch the device state (no behaviour change for airOS)
+
 ## [0.7.0] - 2026-12-10
 
 ### Added

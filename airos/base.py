@@ -263,6 +263,9 @@ class AirOS(ABC, Generic[AirOSDataModel]):
                 self._auth_cookie = f"{morsel.key}={morsel.value}"
                 break
 
+    def _on_response(self, response: aiohttp.ClientResponse) -> None:
+        """Inspect every successful response (hook for subclasses)."""
+
     async def _request_json(
         self,
         method: str,
@@ -306,6 +309,7 @@ class AirOS(ABC, Generic[AirOSDataModel]):
                 response.raise_for_status()
                 response_text = await response.text()
                 _LOGGER.debug("Successfully fetched JSON from %s", url)
+                self._on_response(response)
 
                 # If this is the login request, we need to store the new auth data
                 if url in self._login_urls:
@@ -418,9 +422,7 @@ class AirOS(ABC, Generic[AirOSDataModel]):
 
     async def status(self) -> AirOSDataModel:
         """Retrieve status from the device."""
-        response = await self._request_json(
-            "GET", self._status_cgi_url, authenticated=True
-        )
+        response = await self.raw_status()
 
         try:
             adjusted_json = self.derived_data(response)

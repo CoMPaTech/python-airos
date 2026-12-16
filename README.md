@@ -63,6 +63,7 @@ from airos.airos6 import AirOS6, AirOS6Data
 from airos.airos8 import AirOS8, AirOS8Data
 from airos.gigabeam import AirOSGigaBeam, GigaBeamData, is_gigabeam
 from airos.helpers import DetectDeviceData, async_get_firmware_data
+from airos.wave import AirOSWave, WaveData
 
 
 async def main():
@@ -81,12 +82,15 @@ async def main():
     }
 
     device_data: DetectDeviceData = await async_get_firmware_data(**conn_data)
-    airos_class: type[AirOS8 | AirOS6 | AirOSGigaBeam] = AirOS8
-    AirOSDataDetect = AirOS8Data | AirOS6Data | GigaBeamData
+    airos_class: type[AirOS8 | AirOS6 | AirOSGigaBeam | AirOSWave] = AirOS8
+    AirOSDataDetect = AirOS8Data | AirOS6Data | GigaBeamData | WaveData
 
     # GigaBeam runs its own firmware line (v1.x), detect it by model first
     if is_gigabeam(device_data["devmodel"]):
         airos_class = AirOSGigaBeam
+    elif device_data["family"] == "wave":
+        # Wave devices (e.g. Wave Nano) are not airOS, see AirOSWave below
+        airos_class = AirOSWave
     elif device_data["fw_major"] == 6:
         airos_class = AirOS6
 
@@ -134,6 +138,8 @@ if __name__ == "__main__":
 
 Note: For firmware 6 we only support the login and status calls currently.
 
+Note: Wave devices (e.g. Wave Nano, 60 GHz with 5 GHz backup) run Wave firmware, not airOS. `AirOSWave` supports the login, status and firmware update check calls only; other calls raise `AirOSNotSupportedError`. `async_get_firmware_data` reports them with `family == "wave"` (airOS devices report `"airos"`), always choose the class on `family` before `fw_major`.
+
 ### Classes
 
 - `airos.data` (directly) as well as `airos.airos8` (indirectly) provides `AirOSData`, a [mashumaro](https://pypi.org/project/mashumaro/) based dataclass
@@ -156,6 +162,15 @@ Note: For firmware 6 we only support the login and status calls currently.
   - `download()`: Starts downloading (not installing) new firmware.
   - `progress()`: Fetches the firmware download (not install!) progress.
   - `install()`: Installs the new firmware.
+
+- `airos.wave`: `AirOSWave` initializes like `airos.airos8`
+
+  - `login()`: Authenticates with the device (`/api/v1.0/user/login`, session token in the `x-auth-token` header).
+  - `status()`: Returns `WaveData`: `host`, `wireless` (mode, link capacity, distance, per radio `radios` for the 60 GHz `main` and 5 GHz `backup` link, the `remote` peer), `interfaces`, `gps` and the same `derived` block as airOS.
+  - `raw_status()`: The combined raw `/device`, `/statistics`, `/system/airos/configuration` (with the WPA passphrase removed) and `/interfaces` responses.
+  - `async_is_wave(host, session, use_ssl)`: Returns `True` when the host answers the unauthenticated Wave device endpoint.
+  - `update_check()`: Reads the running firmware from the device and asks Ubiquiti's firmware server (`fw-update.ubnt.com`, like the Wave web UI) for a newer one. Returns `{"update": True, "version", "checksum", "date", "url", "changelog"}` or `{"update": False, "version"}`. Pass `update_session=` to the constructor to use a certificate-verifying session for the server.
+  - `async_wave_update_check(session, firmware)`: The same check for a known firmware build string (`host.firmware` in `WaveData`), without contacting the device.
 
 - `airos.discovery`
   - `async_discover_devices(timeout: int)` mainly for consumption by HA's `config_flow` returning a dict mapping mac-addresses to discovered info.

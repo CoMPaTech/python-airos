@@ -20,8 +20,9 @@ sys.path.insert(0, project_root_dir)
 # If not, you might need to adjust the import statement.
 from airos.airos6 import AirOS6  # noqa: E402
 from airos.airos8 import AirOS8  # noqa: E402
-from airos.data import AirOS6Data, AirOS8Data, GigaBeamData  # noqa: E402
+from airos.data import AirOS6Data, AirOS8Data, GigaBeamData, WaveData  # noqa: E402
 from airos.gigabeam import AirOSGigaBeam, is_gigabeam  # noqa: E402
+from airos.wave import AirOSWave  # noqa: E402
 
 
 def generate_airos_fixtures() -> None:
@@ -50,6 +51,16 @@ def generate_airos_fixtures() -> None:
             try:
                 with open(base_fixture_path, encoding="utf-8") as source:  # noqa: PTH123
                     source_data = json.loads(source.read())
+
+                # Wave devices: raw state as returned by AirOSWave.raw_status()
+                if ((source_data.get("device") or {}).get("identification") or {}).get(
+                    "family"
+                ) == "wave":
+                    wave_data = WaveData.from_dict(AirOSWave.derived_data(source_data))
+                    with open(new_fixture_path, "w", encoding="utf-8") as new:  # noqa: PTH123
+                        json.dump(wave_data.to_dict(), new, indent=2, sort_keys=True)
+                    _LOGGER.info("Successfully created '%s'", new_filename)
+                    continue
 
                 fwversion = (source_data.get("host") or {}).get("fwversion")
                 if not fwversion:

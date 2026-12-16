@@ -5,6 +5,7 @@ from .exceptions import AirOSMultipleMatchesFoundException
 # Generated list from https://store.ui.com/us/en/category/wireless
 SITE_MODELS: dict[str, str] = {
     "Wave MLO5": "Wave-MLO5",
+    "Wave Nano": "Wave-Nano",
     "airMAX Rocket Prism 5AC": "RP-5AC-Gen2",
     "airFiber 5XHD": "AF-5XHD",
     "airMAX Lite AP GPS": "LAP-GPS",
