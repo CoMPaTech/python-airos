@@ -962,6 +962,38 @@ class WirelessGBE(AirOSDataClass):
         return d
 
 
+# --- Wave (60 GHz, firmware family "wave", /api/v1.0) ---
+# Built from a Wave Nano on firmware 4.1.2 (AP, PTP). The device API is
+# nested; AirOSWave flattens it (see airos/wave.py) before deserializing.
+# Link related fields are optional as only a connected AP has been observed.
+# Rates and capacities are reported by the device in kbps.
+
+
+@dataclass
+class WaveHost(AirOSDataClass):
+    """Local device information."""
+
+    hostname: str
+    devmodel: str  # Product name, e.g. "Wave Nano"
+    model: str  # Model id, e.g. "Wave-Nano"
+    fwversion: str  # e.g. "4.1.2"
+    uptime: int
+    family: str = "wave"
+    firmware: str | None = None  # Full build, e.g. "GMC.ipq5018.v4.1.2...."
+    power_time: int | None = None
+    cpuload: float | int | None = None  # Highest core usage in %
+    totalram: int | None = None
+    freeram: int | None = None
+    temperature: int | None = None  # CPU, degrees C
+    netrole: NetRole | None = None
+
+    @classmethod
+    def __pre_deserialize__(cls, d: dict[str, Any]) -> dict[str, Any]:
+        """Pre-deserialize hook for WaveHost."""
+        _check_and_log_unknown_enum_value(d, "netrole", NetRole, "WaveHost", "netrole")
+        return d
+
+
 @dataclass
 class NtpClientGBE(AirOSDataClass):
     """NTP client state, last_sync as reported in device local time."""
@@ -979,3 +1011,119 @@ class GigaBeamData(AirOSDataBaseClass):
     interfaces: list[Interface]
     derived: Derived
     ntpclient: NtpClientGBE | None = None
+
+
+@dataclass
+class WaveRadio(RadioGBE):
+    """One Wave radio: the GigaBeam radio fields plus Wave-only extras.
+
+    Same layout as GigaBeam (``uptime`` is the current link session,
+    ``connected_time`` the radio's service uptime and ``availability`` that as
+    a percentage of the radio's service time). ``snr`` has no Wave source.
+    """
+
+    name: str | None = None
+    link_state: str | None = None  # e.g. "connected"
+    active: bool | None = None  # Carrying traffic (backup is idle while main is up)
+    eirp: int | None = None  # dBm
+    tx_power: int | None = None  # Conducted, dBm
+    ideal_signal: int | None = None
+    remote_signal: int | None = None  # dBm, as received by the peer
+    noise_floor: int | None = None
+    chain_signal: list[int] | None = None
+    tx_mcs: int | None = None
+    rx_mcs: int | None = None
+    tx_modulation: str | None = None  # e.g. "QPSK"
+    rx_modulation: str | None = None
+    combined_capacity: int | None = None  # kbps
+    dl_link_score: int | None = None  # 0-100
+    ul_link_score: int | None = None
+    temperature: int | None = None
+    service_downtime: int | None = None  # seconds
+
+
+@dataclass
+class WaveRemote(AirOSDataClass):
+    """The device on the other end of the link."""
+
+    hostname: str | None = None
+    devmodel: str | None = None
+    model: str | None = None
+    fwversion: str | None = None
+    mac: str | None = None
+    uptime: int | None = None
+    cpuload: float | int | None = None
+    ram_usage: int | None = None  # %
+
+
+@dataclass
+class WaveWireless(AirOSDataClass):
+    """Wireless link summary, field names and units as WirelessGBE.
+
+    Point-to-point only: the single peer is the other end of the link.
+    Downlink capacity is AP to station on both ends of the link (Wave reports
+    it that way, no swap needed). ``distance`` and ``frequency`` are optional because a Wave without a
+    link (or without radio data) has no value for them.
+    """
+
+    essid: str
+    ap_mode: bool
+    ptp_mode: bool
+    polling: Polling6  # Capacity of the link, kbps
+    frequency: int | None = None  # MHz, of the 60 GHz radio
+    distance: int | None = None  # meters
+    antenna_gain: int | None = None  # dBi, of the 60 GHz radio
+    active_band: GBEBand | None = None
+    radio_60ghz: WaveRadio = field(default_factory=WaveRadio)
+    radio_5ghz: WaveRadio = field(default_factory=WaveRadio)
+    service_time: int | None = None  # seconds
+    link_time: int | None = None  # seconds with the link up
+    link_availability: float | None = None  # percentage of service_time
+    country: str | None = None
+    carrier_dropped: bool | None = None
+    combined_capacity: int | None = None  # kbps
+    rx_rate: int | None = None  # kbps, current wireless traffic
+    tx_rate: int | None = None  # kbps
+    remote: WaveRemote | None = None
+
+
+@dataclass
+class WaveInterface(AirOSDataClass):
+    """Network interface."""
+
+    ifname: str
+    enabled: bool
+    hwaddr: str | None = None
+    name: str | None = None
+    type: str | None = None  # ethernet, bridge, wireless
+    plugged: bool | None = None
+    speed: str | None = None  # e.g. "1000-full"
+    mtu: int | None = None
+    rx_bytes: int | None = None
+    tx_bytes: int | None = None
+    rx_rate: int | None = None
+    tx_rate: int | None = None
+
+
+@dataclass
+class WaveGPS(AirOSDataClass):
+    """GPS state."""
+
+    fix: bool | None = None
+    sats: int | None = None
+    dop: float | int | None = None
+    dim: int | None = None
+    lat: float | int | None = None
+    lon: float | int | None = None
+    alt: float | int | None = None
+
+
+@dataclass
+class WaveData(AirOSDataBaseClass):
+    """Dataclass for Wave devices (e.g. Wave Nano)."""
+
+    host: WaveHost
+    wireless: WaveWireless
+    interfaces: list[WaveInterface]
+    derived: Derived
+    gps: WaveGPS | None = None

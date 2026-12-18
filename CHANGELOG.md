@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.8.0] - 2026-12-18
+
+### Added
+
+- Support for Ubiquiti Wave devices (Wave firmware, verified on a Wave Nano running 4.1.2 as PTP access point) through the new `AirOSWave` class returning `WaveData`, login and status only, point-to-point links
+- `WaveData` follows the GigaBeam layout: `wireless.radio_60ghz` / `radio_5ghz` (`WaveRadio`, a `RadioGBE` with Wave-only extras such as MCS, link score, EIRP and remote signal), `active_band` (`GBEBand`), `polling` link capacity, `antenna_gain`, `service_time` / `link_time` / `link_availability`, plus link traffic `rx_rate` / `tx_rate`
+- `async_get_firmware_data` probes for a Wave device whenever the airOS login or status fails (401, 404, HTML page, ...) and returns a new `family` key: `"wave"` or `"airos"`. The probe uses a 10 s timeout
+- `Wave Nano` (`Wave-Nano`) SKU in the model map
+- Wave detection also returns `devmodel` (added to `DetectDeviceData` in 0.7.0)
+- Opt-in Wave firmware check (experimental, the online update check is expected to change in a later release): with `AirOSWave(..., online_update_check=True)`, `update_check()` lets the device fetch Ubiquiti's firmware list through its HTTPS proxy, as the Wave web UI does (the library host contacts no third party), and returns the airOS update check keys; off by default (raises `AirOSNotSupportedError`). `async_wave_update_check()` makes the same check from the caller's host for a known firmware build
+- `AirOSWave.raw_status()` only passes on the configuration fields the model uses, so no configured secret leaves the library
+- `script/generate_ha_fixture.py` handles Wave raw state, fixtures `airos_wave_nano_ap-ptp.json` and `airos_wave_nano_sta-ptp.json` (both ends of one PTP link)
+
+### Changed
+
+- `status()` now uses `raw_status()` to fetch the device state (no behaviour change for airOS)
+
 ## [0.7.0] - 2026-12-10
 
 ### Added

@@ -543,6 +543,7 @@ async def test_get_firmware_data_v8(
     assert result["fw_major"] == 8
     assert result["hostname"] == status["host"]["hostname"]
     assert result["mac"] == AirOS8.get_mac(status["interfaces"])["mac"]
+    assert result["family"] == "airos"
 
 
 @pytest.mark.asyncio
