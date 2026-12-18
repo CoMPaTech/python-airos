@@ -15,16 +15,16 @@ Tested devices have data from a real device in `fixtures/`, which is parsed thro
 
 ## Tested devices
 
-| Product | SKU | Firmware | Versions tested | Setups tested |
-| --- | --- | --- | --- | --- |
-| airMAX GigaBeam | GBE | GigaBeam | v1.4.5, v1.5.1 | AP PTP, station PTP |
-| airMAX Lite AP GPS | LAP-GPS | airOS 8 | v8.7.18 | AP PtMP |
-| airMAX LiteBeam 5AC | LBE-5AC-GEN2 | airOS 8 | v8.7.11, v8.7.18 | AP PTP, station PTP |
-| airMAX NanoBeam 5AC | NBE-5AC-GEN2 | airOS 8 | v8.7.18 | AP PtMP, station PtMP |
-| airMAX NanoStation 5AC Loco | Loco5AC | airOS 8 | v8.7.17, v8.7.18 | AP PTP, station PTP |
-| airMAX NanoStation M5 | NSM5 | airOS 6 | v6.3.16 | station PTP |
-| airMAX NanoStation M5 loco | LocoM5 | airOS 6 | v6.3.16 | AP PTP, station PTP |
-| Wave Nano | Wave-Nano | Wave | v4.1.2 | AP PTP, station PTP |
+| Product | SKU | Firmware | Versions tested | Setups tested | Data shared by |
+| --- | --- | --- | --- | --- | --- |
+| airMAX GigaBeam | GBE | GigaBeam | v1.4.5, v1.5.1 | AP PTP, station PTP | [@bitte-ein-bit](https://github.com/bitte-ein-bit) ([#291](https://github.com/CoMPaTech/python-airos/issues/291)) |
+| airMAX Lite AP GPS | LAP-GPS | airOS 8 | v8.7.18 | AP PtMP | [@PlayFaster](https://github.com/PlayFaster) |
+| airMAX LiteBeam 5AC | LBE-5AC-GEN2 | airOS 8 | v8.7.11, v8.7.18 | AP PTP, station PTP | [@topaweu](https://github.com/topaweu) ([#63](https://github.com/CoMPaTech/python-airos/issues/63)) |
+| airMAX NanoBeam 5AC | NBE-5AC-GEN2 | airOS 8 | v8.7.18 | AP PtMP, station PtMP | [@PlayFaster](https://github.com/PlayFaster) |
+| airMAX NanoStation 5AC Loco | Loco5AC | airOS 8 | v8.7.17, v8.7.18 | AP PTP, station PTP | [@CoMPaTech](https://github.com/CoMPaTech) |
+| airMAX NanoStation M5 | NSM5 | airOS 6 | v6.3.16 | station PTP |  |
+| airMAX NanoStation M5 loco | LocoM5 | airOS 6 | v6.3.16 | AP PTP, station PTP |  |
+| Wave Nano | Wave-Nano | Wave | v4.1.2 | AP PTP, station PTP | [@ryanalden](https://github.com/ryanalden) ([#299](https://github.com/CoMPaTech/python-airos/issues/299)) |
 
 ## All known models
 

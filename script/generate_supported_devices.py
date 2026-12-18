@@ -48,6 +48,23 @@ CALLS: dict[str, str] = {
     "Warnings": "warnings",
 }
 
+REPO_URL = "https://github.com/CoMPaTech/python-airos"
+
+# Who shared the data of a fixture (fixtures/userdata/<name>.json): GitHub
+# handle and, when known, the issue or PR it came with.
+CONTRIBUTORS: dict[str, tuple[str, int | None]] = {
+    "GigaBeam_ap-ptp_v1.4.5": ("bitte-ein-bit", 291),
+    "GigaBeam_sta-ptp_v1.5.1": ("bitte-ein-bit", 291),
+    "LiteBeam5AC_ap-ptp_30mhz": ("topaweu", 63),
+    "LiteBeam5AC_sta-ptp_30mhz": ("topaweu", 63),
+    "liteapgps_ap_ptmp_40mhz": ("PlayFaster", None),
+    "loco5ac_ap-ptp": ("CoMPaTech", None),
+    "loco5ac_sta-ptp": ("CoMPaTech", None),
+    "nanobeam5ac_sta_ptmp_40mhz": ("PlayFaster", None),
+    "wave_nano_ap-ptp": ("ryanalden", 299),
+    "wave_nano_sta-ptp": ("ryanalden", 299),
+}
+
 ROLES = {"access_point": "AP", "station": "station"}
 MODES = {"point_to_point": "PTP", "point_to_multipoint": "PtMP"}
 
@@ -87,12 +104,16 @@ def tested_devices() -> dict[str, dict]:
                 "family": _family(data),
                 "firmware": set(),
                 "setups": set(),
+                "contributors": set(),
             },
         )
         entry["firmware"].add(_version(str(host.get("fwversion", ""))))
         role = ROLES.get(str(derived.get("role")), str(derived.get("role")))
         mode = MODES.get(str(derived.get("mode")), str(derived.get("mode")))
         entry["setups"].add(f"{role} {mode}")
+        name = path.stem.removeprefix("airos_")
+        if name in CONTRIBUTORS:
+            entry["contributors"].add(CONTRIBUTORS[name])
     return tested
 
 
@@ -124,6 +145,14 @@ def support(cls: type, method: str) -> str:
     if isinstance(first, ast.If) and any(_raises_not_supported(n) for n in first.body):
         return "opt-in"
     return "✅"
+
+
+def _contributor(handle: str, ref: int | None) -> str:
+    """Render a contributor with a link to their profile (and issue/PR)."""
+    text = f"[@{handle}](https://github.com/{handle})"
+    if ref is not None:
+        text += f" ([#{ref}]({REPO_URL}/issues/{ref}))"
+    return text
 
 
 def _version_key(version: str) -> tuple[int, ...]:
@@ -171,15 +200,19 @@ def render() -> str:
         "",
         "## Tested devices",
         "",
-        "| Product | SKU | Firmware | Versions tested | Setups tested |",
-        "| --- | --- | --- | --- | --- |",
+        "| Product | SKU | Firmware | Versions tested | Setups tested | Data shared by |",
+        "| --- | --- | --- | --- | --- | --- |",
     ]
     for sku in sorted(tested, key=lambda s: products[s].casefold()):
         entry = tested[sku]
         versions = ", ".join(sorted(entry["firmware"], key=_version_key))
         setups = ", ".join(sorted(entry["setups"]))
+        contributors = ", ".join(
+            _contributor(*c)
+            for c in sorted(entry["contributors"], key=lambda c: c[0].casefold())
+        )
         lines.append(
-            f"| {products[sku]} | {sku} | {entry['family']} | {versions} | {setups} |"
+            f"| {products[sku]} | {sku} | {entry['family']} | {versions} | {setups} | {contributors} |"
         )
 
     lines += [

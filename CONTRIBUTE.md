@@ -4,11 +4,7 @@ It would be very helpful if you would share your configuration data to this proj
 
 ## Current fixtures
 
-We currently have data on
-
-- Nanostation 5AC (LOCO5AC) - PTP - both AP and Station output of `/status.cgi` present (by @CoMPaTech)
-- Nanobeam 5AC - PTMP - Station (by @PlayFaster)
-- LiteAP GPS - PTMP - AP (by @PlayFaster)
+See [SUPPORTED_DEVICES.md](SUPPORTED_DEVICES.md#tested-devices) for the devices we have data on, and who shared it.
 
 ## Secure your data
 
