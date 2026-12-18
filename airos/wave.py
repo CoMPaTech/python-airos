@@ -425,31 +425,14 @@ def _max_cpu(cpus: Any) -> float | int | None:
     return max(usages) if usages else None
 
 
-def normalize_wave_status(raw: dict[str, Any]) -> dict[str, Any]:
-    """Flatten the combined raw Wave state into the WaveData layout."""
-    device = _dict(raw.get("device"))
-    identification = _dict(device.get("identification"))
-    capability_radios = _list(_dict(device.get("capabilities")).get("radios"))
-
-    statistics = raw.get("statistics")
-    if isinstance(statistics, list):
-        statistics = statistics[0] if statistics else {}
-    statistics = _dict(statistics)
-
-    configuration = _dict(raw.get("configuration"))
-    wireless_cfg = _dict(configuration.get("wireless"))
-    main_cfg = _find(wireless_cfg.get("interfaces"), "id", "main")
-
-    wireless_stats = _dict(statistics.get("wireless"))
-    device_stats = _dict(statistics.get("device"))
-    temperatures = device_stats.get("temperatures")
+def _wave_host(
+    identification: dict[str, Any],
+    configuration: dict[str, Any],
+    device_stats: dict[str, Any],
+) -> dict[str, Any]:
+    """Build the host section."""
     ram = _dict(device_stats.get("ram"))
-
-    peers = _list(wireless_stats.get("peers"))
-    peer = _dict(peers[0]) if peers else {}
-    remote_common = _dict(peer.get("common"))
-
-    host = {
+    return {
         "hostname": _dict(configuration.get("system")).get("hostname"),
         "devmodel": identification.get("product") or identification.get("model"),
         "model": identification.get("model"),
@@ -461,107 +444,121 @@ def normalize_wave_status(raw: dict[str, Any]) -> dict[str, Any]:
         "cpuload": _max_cpu(device_stats.get("cpu")),
         "totalram": ram.get("total"),
         "freeram": ram.get("free"),
-        "temperature": _find(temperatures, "type", "cpu").get("value"),
+        "temperature": _find(device_stats.get("temperatures"), "type", "cpu").get(
+            "value"
+        ),
         "netrole": _dict(configuration.get("network")).get("mode"),
     }
 
+
+def _radio_temperature(temperatures: Any, radio_id: Any) -> Any:
+    """Return the temperature reported for one radio, None when absent."""
+    return next(
+        (
+            t.get("value")
+            for t in _list(temperatures)
+            if isinstance(t, dict)
+            and t.get("type") == "radio"
+            and t.get("name") == radio_id
+        ),
+        None,
+    )
+
+
+def _wave_radio(
+    radio: dict[str, Any],
+    peer: dict[str, Any],
+    capability_radios: list[Any],
+    temperatures: Any,
+) -> dict[str, Any]:
+    """Build one radio entry from its statistics and the peer's link data."""
+    radio_id = radio.get("id")
+    local_link = _find(peer.get("local"), "id", radio_id)
+    remote_link = _find(peer.get("remote"), "id", radio_id)
+    local_quality = _dict(local_link.get("linkQuality"))
+    mcs = _dict(local_quality.get("mcs"))
+    capacity = _dict(local_quality.get("capacity")) or _dict(
+        _dict(radio.get("linkQuality")).get("capacity")
+    )
+    score = _dict(local_quality.get("linkScore"))
+    output_power = _dict(radio.get("outputPower"))
+    return _compact(
+        {
+            "id": radio_id,
+            "name": _find(capability_radios, "id", radio_id).get("name")
+            or remote_link.get("name"),
+            "link_state": radio.get("linkState") or local_link.get("linkState"),
+            "active": local_link.get("active"),
+            "connected": local_link.get("connected"),
+            "frequency": _dict(radio.get("frequency")).get("center"),
+            "channel_width": _dict(radio.get("channelWidth")).get("tx"),
+            "eirp": output_power.get("eirp"),
+            "tx_power": output_power.get("conducted"),
+            "signal": local_quality.get("signal"),
+            "ideal_signal": local_quality.get("idealSignal"),
+            "remote_signal": _dict(remote_link.get("linkQuality")).get("signal"),
+            "noise_floor": local_quality.get("noiseFloor"),
+            "chain_signal": local_quality.get("signalPerChain"),
+            "tx_mcs": mcs.get("txIdx"),
+            "rx_mcs": mcs.get("rxIdx"),
+            "tx_modulation": mcs.get("txLabel"),
+            "rx_modulation": mcs.get("rxLabel"),
+            "dl_capacity": capacity.get("dl"),
+            "ul_capacity": capacity.get("ul"),
+            "combined_capacity": capacity.get("combined"),
+            "dl_link_score": score.get("dl"),
+            "ul_link_score": score.get("ul"),
+            "temperature": _radio_temperature(temperatures, radio_id),
+            "service_uptime": radio.get("serviceUptime"),
+            "service_downtime": radio.get("serviceDowntime"),
+        }
+    )
+
+
+def _wave_radios(
+    wireless_stats: dict[str, Any],
+    peer: dict[str, Any],
+    capability_radios: list[Any],
+    temperatures: Any,
+) -> tuple[list[dict[str, Any]], Any]:
+    """Build all radio entries and the id of the first radio carrying traffic."""
     radios = []
     active_radio = None
-    for radio in _list(wireless_stats.get("radios")):
-        radio = _dict(radio)
+    for item in _list(wireless_stats.get("radios")):
+        radio = _dict(item)
         radio_id = radio.get("id")
-        local_link = _find(peer.get("local"), "id", radio_id)
-        remote_link = _find(peer.get("remote"), "id", radio_id)
-        local_quality = _dict(local_link.get("linkQuality"))
-        mcs = _dict(local_quality.get("mcs"))
-        capacity = _dict(local_quality.get("capacity")) or _dict(
-            _dict(radio.get("linkQuality")).get("capacity")
-        )
-        score = _dict(local_quality.get("linkScore"))
-        output_power = _dict(radio.get("outputPower"))
-        temperature = next(
-            (
-                t.get("value")
-                for t in _list(temperatures)
-                if isinstance(t, dict)
-                and t.get("type") == "radio"
-                and t.get("name") == radio_id
-            ),
-            None,
-        )
-        if local_link.get("active") and active_radio is None:
+        if active_radio is None and _find(peer.get("local"), "id", radio_id).get(
+            "active"
+        ):
             active_radio = radio_id
-        radios.append(
-            _compact(
-                {
-                    "id": radio_id,
-                    "name": _find(capability_radios, "id", radio_id).get("name")
-                    or remote_link.get("name"),
-                    "link_state": radio.get("linkState") or local_link.get("linkState"),
-                    "active": local_link.get("active"),
-                    "connected": local_link.get("connected"),
-                    "frequency": _dict(radio.get("frequency")).get("center"),
-                    "channel_width": _dict(radio.get("channelWidth")).get("tx"),
-                    "eirp": output_power.get("eirp"),
-                    "tx_power": output_power.get("conducted"),
-                    "signal": local_quality.get("signal"),
-                    "ideal_signal": local_quality.get("idealSignal"),
-                    "remote_signal": _dict(remote_link.get("linkQuality")).get(
-                        "signal"
-                    ),
-                    "noise_floor": local_quality.get("noiseFloor"),
-                    "chain_signal": local_quality.get("signalPerChain"),
-                    "tx_mcs": mcs.get("txIdx"),
-                    "rx_mcs": mcs.get("rxIdx"),
-                    "tx_modulation": mcs.get("txLabel"),
-                    "rx_modulation": mcs.get("rxLabel"),
-                    "dl_capacity": capacity.get("dl"),
-                    "ul_capacity": capacity.get("ul"),
-                    "combined_capacity": capacity.get("combined"),
-                    "dl_link_score": score.get("dl"),
-                    "ul_link_score": score.get("ul"),
-                    "temperature": temperature,
-                    "service_uptime": radio.get("serviceUptime"),
-                    "service_downtime": radio.get("serviceDowntime"),
-                }
-            )
-        )
+        radios.append(_wave_radio(radio, peer, capability_radios, temperatures))
+    return radios, active_radio
 
-    remote: dict[str, Any] | None = None
-    if remote_common:
-        remote_identification = _dict(remote_common.get("identification"))
-        remote = _compact(
-            {
-                "hostname": remote_common.get("hostname"),
-                "devmodel": remote_identification.get("product"),
-                "model": remote_identification.get("model"),
-                "fwversion": remote_identification.get("firmwareVersion"),
-                "mac": remote_identification.get("mac"),
-                "uptime": remote_common.get("uptime"),
-                "cpuload": _max_cpu(remote_common.get("cpu")),
-                "ram_usage": _dict(remote_common.get("ram")).get("usage"),
-            }
-        )
 
-    link_capacity = _dict(_dict(wireless_stats.get("linkQuality")).get("capacity"))
-    wireless = {
-        "ap_mode": main_cfg.get("apMode"),
-        "ptp_mode": main_cfg.get("ptpMode"),
-        "radios": radios,
-        "country": wireless_cfg.get("country"),
-        "distance": remote_common.get("distance"),
-        "carrier_dropped": _dict(wireless_stats.get("carrierDrop")).get("dropped"),
-        "active_radio": active_radio,
-        "dl_capacity": link_capacity.get("dl"),
-        "ul_capacity": link_capacity.get("ul"),
-        "combined_capacity": link_capacity.get("combined"),
-        "remote": remote,
-    }
+def _wave_remote(remote_common: dict[str, Any]) -> dict[str, Any] | None:
+    """Build the remote (peer) device section, None without a peer."""
+    if not remote_common:
+        return None
+    remote_identification = _dict(remote_common.get("identification"))
+    return _compact(
+        {
+            "hostname": remote_common.get("hostname"),
+            "devmodel": remote_identification.get("product"),
+            "model": remote_identification.get("model"),
+            "fwversion": remote_identification.get("firmwareVersion"),
+            "mac": remote_identification.get("mac"),
+            "uptime": remote_common.get("uptime"),
+            "cpuload": _max_cpu(remote_common.get("cpu")),
+            "ram_usage": _dict(remote_common.get("ram")).get("usage"),
+        }
+    )
 
-    interface_stats = statistics.get("interfaces")
+
+def _wave_interfaces(raw_interfaces: Any, interface_stats: Any) -> list[dict[str, Any]]:
+    """Build the interface list with their traffic counters."""
     interfaces = []
-    for interface in _list(raw.get("interfaces")):
-        interface = _dict(interface)
+    for item in _list(raw_interfaces):
+        interface = _dict(item)
         ident = _dict(interface.get("identification"))
         status = _dict(interface.get("status"))
         counters = _dict(
@@ -585,13 +582,57 @@ def normalize_wave_status(raw: dict[str, Any]) -> dict[str, Any]:
                 }
             )
         )
+    return interfaces
 
-    gps = _dict(device_stats.get("gps"))
-    result: dict[str, Any] = {
-        "host": _compact(host),
-        "wireless": _compact(wireless),
-        "interfaces": interfaces,
+
+def normalize_wave_status(raw: dict[str, Any]) -> dict[str, Any]:
+    """Flatten the combined raw Wave state into the WaveData layout."""
+    device = _dict(raw.get("device"))
+    identification = _dict(device.get("identification"))
+    capability_radios = _list(_dict(device.get("capabilities")).get("radios"))
+
+    statistics = raw.get("statistics")
+    if isinstance(statistics, list):
+        statistics = statistics[0] if statistics else {}
+    statistics = _dict(statistics)
+
+    configuration = _dict(raw.get("configuration"))
+    wireless_cfg = _dict(configuration.get("wireless"))
+    main_cfg = _find(wireless_cfg.get("interfaces"), "id", "main")
+
+    wireless_stats = _dict(statistics.get("wireless"))
+    device_stats = _dict(statistics.get("device"))
+
+    peers = _list(wireless_stats.get("peers"))
+    peer = _dict(peers[0]) if peers else {}
+    remote_common = _dict(peer.get("common"))
+
+    radios, active_radio = _wave_radios(
+        wireless_stats, peer, capability_radios, device_stats.get("temperatures")
+    )
+    link_capacity = _dict(_dict(wireless_stats.get("linkQuality")).get("capacity"))
+    wireless = {
+        "ap_mode": main_cfg.get("apMode"),
+        "ptp_mode": main_cfg.get("ptpMode"),
+        "radios": radios,
+        "country": wireless_cfg.get("country"),
+        "distance": remote_common.get("distance"),
+        "carrier_dropped": _dict(wireless_stats.get("carrierDrop")).get("dropped"),
+        "active_radio": active_radio,
+        "dl_capacity": link_capacity.get("dl"),
+        "ul_capacity": link_capacity.get("ul"),
+        "combined_capacity": link_capacity.get("combined"),
+        "remote": _wave_remote(remote_common),
     }
+
+    result: dict[str, Any] = {
+        "host": _compact(_wave_host(identification, configuration, device_stats)),
+        "wireless": _compact(wireless),
+        "interfaces": _wave_interfaces(
+            raw.get("interfaces"), statistics.get("interfaces")
+        ),
+    }
+    gps = _dict(device_stats.get("gps"))
     if gps:
         result["gps"] = _compact(
             {k: gps.get(k) for k in ("fix", "sats", "dop", "dim", "lat", "lon", "alt")}
