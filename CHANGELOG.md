@@ -11,7 +11,7 @@ All notable changes to this project will be documented in this file.
 - `async_get_firmware_data` probes for a Wave device whenever the airOS login or status fails (401, 404, HTML page, ...) and returns a new `family` key: `"wave"` or `"airos"`. The probe uses a 10 s timeout
 - `Wave Nano` (`Wave-Nano`) SKU in the model map
 - Wave detection also returns `devmodel` (added to `DetectDeviceData` in 0.7.0)
-- Opt-in Wave firmware check: with `AirOSWave(..., online_update_check=True)`, `update_check()` asks Ubiquiti's firmware server (`fw-update.ubnt.com`, as the Wave web UI does) and returns the airOS update check keys; off by default (raises `AirOSNotSupportedError`). `async_wave_update_check()` does the same for a known firmware build
+- Wave firmware check: `AirOSWave.update_check()` lets the device fetch Ubiquiti's firmware list through its HTTPS proxy, as the Wave web UI does (the library host contacts no third party), and returns the airOS update check keys. `async_wave_update_check()` makes the same check from the caller's host for a known firmware build
 - `AirOSWave.raw_status()` only passes on the configuration fields the model uses, so no configured secret leaves the library
 - `script/generate_ha_fixture.py` handles Wave raw state, fixtures `airos_wave_nano_ap-ptp.json` and `airos_wave_nano_sta-ptp.json` (both ends of one PTP link)
 

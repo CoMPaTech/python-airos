@@ -11,6 +11,8 @@ Point-to-point only: the status describes the single peer of the link.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import logging
 import re
@@ -43,11 +45,14 @@ WAVE_API_PATH = "/api/v1.0"
 WAVE_TOKEN_HEADER = "x-auth-token"
 WAVE_FAMILY = "wave"
 
-# Wave devices do not report available updates themselves: the web UI asks
-# Ubiquiti's firmware server (same query as below). The library only does so
-# when the caller opts in (online_update_check=True).
+# Wave devices have no "update available" status of their own: the web UI
+# asks the device to fetch Ubiquiti's firmware list through its HTTPS proxy
+# (/tools/proxy/https), as AirOSWave.update_check() does. The standalone
+# async_wave_update_check() queries the server from the caller's host instead.
 WAVE_FW_UPDATE_URL = "https://fw-update.ubnt.com/api/firmware"
 WAVE_FW_UPDATE_TIMEOUT = 30
+# The device fetches the list itself, allow it some extra time (web UI: 60 s)
+WAVE_PROXY_TIMEOUT = 60
 
 # Unauthenticated detection probe, kept short (runs during setup flows)
 WAVE_PROBE_TIMEOUT = 10
@@ -63,19 +68,8 @@ class AirOSWave(AirOS[WaveData]):
         password: str,
         session: aiohttp.ClientSession,
         use_ssl: bool = True,
-        *,
-        online_update_check: bool = False,
-        update_session: aiohttp.ClientSession | None = None,
     ) -> None:
-        """Initialize AirOSWave class.
-
-        ``online_update_check`` lets ``update_check()`` ask Ubiquiti's firmware
-        server (fw-update.ubnt.com); off by default, as the device itself does
-        not report available updates. ``update_session`` is used for that
-        request; without it a short-lived session that verifies certificates
-        is used, never the device session (Wave devices use self-signed
-        certificates).
-        """
+        """Initialize AirOSWave class."""
         super().__init__(
             data_model=WaveData,
             host=host,
@@ -93,8 +87,7 @@ class AirOSWave(AirOS[WaveData]):
         self._statistics_url = f"{api}/statistics"
         self._configuration_url = f"{api}/system/airos/configuration"
         self._interfaces_url = f"{api}/interfaces"
-        self._online_update_check = online_update_check
-        self._update_session = update_session
+        self._proxy_url = f"{api}/tools/proxy/https"
 
     # --- Authentication ---
     def _get_authenticated_headers(
@@ -226,24 +219,29 @@ class AirOSWave(AirOS[WaveData]):
 
     # --- Firmware update check ---
     async def update_check(self, force: bool = False) -> dict[str, Any]:
-        """Check Ubiquiti's firmware server for a newer firmware (opt-in).
+        """Check for a newer firmware through the device.
 
-        Raises AirOSNotSupportedError unless the instance was created with
-        ``online_update_check=True``: Wave devices do not report available
-        updates themselves. When enabled, reads the running firmware from the
-        device, then queries the server (see async_wave_update_check).
-        ``force`` is accepted for API compatibility.
+        Like the Wave web UI, the device itself fetches Ubiquiti's firmware
+        list (through its HTTPS proxy), so the caller's host contacts no
+        third party. Returns the airOS update check keys, see
+        async_wave_update_check. ``force`` is accepted for API compatibility.
         """
-        if not self._online_update_check:
-            raise AirOSNotSupportedError(
-                "Wave devices do not report updates, enable online_update_check"
-            )
         device = await self._request_json("GET", self._device_url, authenticated=True)
         firmware = _dict(_dict(device).get("identification")).get("firmware")
-        if self._update_session is not None:
-            return await async_wave_update_check(self._update_session, firmware)
-        async with aiohttp.ClientSession() as update_session:
-            return await async_wave_update_check(update_session, firmware)
+        query, version = _firmware_query(firmware)
+        try:
+            reply = await self._request_json(
+                "POST",
+                self._proxy_url,
+                authenticated=True,
+                json_data={"url": f"{WAVE_FW_UPDATE_URL}?{query}", "method": "GET"},
+                timeout=aiohttp.ClientTimeout(total=WAVE_PROXY_TIMEOUT),
+            )
+        except AirOSUrlNotFoundError as err:
+            raise AirOSNotSupportedError(
+                "Firmware check not supported by this Wave firmware"
+            ) from err
+        return _pick_update(_proxy_body(reply), version)
 
     # --- Not (yet) supported on Wave ---
 
@@ -366,22 +364,11 @@ def _is_upgrade(current: str, candidate: str) -> bool:
     return candidate_key > current_key
 
 
-async def async_wave_update_check(
-    session: aiohttp.ClientSession,
-    firmware: str | None,
-    url: str | None = None,
-) -> dict[str, Any]:
-    """Ask Ubiquiti's firmware server for a newer Wave firmware.
+def _firmware_query(firmware: Any) -> tuple[str, str]:
+    """Return (firmware server query string, running version) for a build.
 
-    This contacts a third-party server from the caller's host; only call it
-    when the user opted in. Pass a session that verifies certificates.
-
-    ``firmware`` is the full build string from the device (``host.firmware``
-    in WaveData). Returns the same keys as the airOS update check:
-    ``{"update": True, "version", "checksum", "date", "url", "changelog"}``
-    when a newer firmware exists, otherwise ``{"update": False, "version"}``
-    with the running version. Versions are returned without the "v" prefix,
-    matching ``host.fwversion``.
+    Same query as the Wave web UI: releases only for release firmware,
+    every channel (and more results) for pre-release firmware.
     """
     version = _firmware_version(firmware) if isinstance(firmware, str) else None
     if not firmware or not version:
@@ -389,30 +376,18 @@ async def async_wave_update_check(
         raise AirOSKeyDataMissingError("invalid firmware")
     product = firmware.split(".", 1)[0]
     final = _is_final(version)
-
-    params = [
-        ("filter", f"eq~~platform~~{WAVE_FAMILY}"),
-        ("filter", f"eq~~product~~{product}"),
+    parts = [
+        f"filter=eq~~platform~~{WAVE_FAMILY}",
+        f"filter=eq~~product~~{product}",
+        *(["filter=eq~~channel~~release"] if final else []),
+        "sort=-version",
+        f"limit={4 if final else 40}",
     ]
-    if final:
-        params.append(("filter", "eq~~channel~~release"))
-    params += [("sort", "-version"), ("limit", "4" if final else "40")]
+    return "&".join(parts), version
 
-    try:
-        async with session.get(
-            url or WAVE_FW_UPDATE_URL,
-            params=params,
-            timeout=aiohttp.ClientTimeout(total=WAVE_FW_UPDATE_TIMEOUT),
-        ) as response:
-            response.raise_for_status()
-            data = json.loads(await response.text())
-    except (TimeoutError, aiohttp.ClientError) as err:
-        _LOGGER.warning("Cannot reach the Ubiquiti firmware server: %s", err)
-        raise AirOSDeviceConnectionError("firmware server unreachable") from err
-    except ValueError as err:
-        _LOGGER.error("Invalid response from the Ubiquiti firmware server")
-        raise AirOSDataMissingError("invalid firmware server response") from err
 
+def _pick_update(data: Any, version: str) -> dict[str, Any]:
+    """Pick the newest eligible firmware from a firmware server reply."""
     firmwares = _dict(_dict(data).get("_embedded")).get("firmware")
     if not isinstance(firmwares, list):
         raise AirOSDataMissingError("firmware list missing")
@@ -439,6 +414,69 @@ async def async_wave_update_check(
         "url": _dict(links.get("data")).get("href"),
         "changelog": _dict(links.get("changelog")).get("href"),
     }
+
+
+def _proxy_body(reply: Any) -> Any:
+    """Unwrap a /tools/proxy/https reply into the fetched (JSON) body.
+
+    The device answers {"statusCode": "HTTP/1.1 200 OK", "headers": {...},
+    "base64": false, "data": <body>}; data is parsed JSON, or a string
+    (base64 encoded when "base64" is true).
+    """
+    if not isinstance(reply, dict) or "statusCode" not in reply:
+        raise AirOSDataMissingError("invalid proxy reply")
+    status = str(reply.get("statusCode")).split()
+    if len(status) < 2 or status[1] != "200":
+        _LOGGER.warning(
+            "The device could not fetch the firmware list: %s",
+            str(reply.get("statusCode")).strip(),
+        )
+        raise AirOSDeviceConnectionError("firmware server unreachable from the device")
+    body = reply.get("data")
+    if not isinstance(body, str):
+        return body
+    try:
+        if reply.get("base64"):
+            body = base64.b64decode(body).decode()
+        return json.loads(body)
+    except (binascii.Error, UnicodeDecodeError, ValueError) as err:
+        _LOGGER.error("Invalid firmware list in the proxy reply")
+        raise AirOSDataMissingError("invalid firmware server response") from err
+
+
+async def async_wave_update_check(
+    session: aiohttp.ClientSession,
+    firmware: str | None,
+    url: str | None = None,
+) -> dict[str, Any]:
+    """Ask Ubiquiti's firmware server for a newer Wave firmware, from this host.
+
+    Unlike AirOSWave.update_check() (which lets the device ask), this
+    contacts the server from the caller's host: only call it when the user
+    wants that, with a session that verifies certificates.
+
+    ``firmware`` is the full build string from the device (``host.firmware``
+    in WaveData). Returns the same keys as the airOS update check:
+    ``{"update": True, "version", "checksum", "date", "url", "changelog"}``
+    when a newer firmware exists, otherwise ``{"update": False, "version"}``
+    with the running version. Versions are returned without the "v" prefix,
+    matching ``host.fwversion``.
+    """
+    query, version = _firmware_query(firmware)
+    try:
+        async with session.get(
+            f"{url or WAVE_FW_UPDATE_URL}?{query}",
+            timeout=aiohttp.ClientTimeout(total=WAVE_FW_UPDATE_TIMEOUT),
+        ) as response:
+            response.raise_for_status()
+            data = json.loads(await response.text())
+    except (TimeoutError, aiohttp.ClientError) as err:
+        _LOGGER.warning("Cannot reach the Ubiquiti firmware server: %s", err)
+        raise AirOSDeviceConnectionError("firmware server unreachable") from err
+    except ValueError as err:
+        _LOGGER.error("Invalid response from the Ubiquiti firmware server")
+        raise AirOSDataMissingError("invalid firmware server response") from err
+    return _pick_update(data, version)
 
 
 # --- Flattening of the raw Wave API state ---

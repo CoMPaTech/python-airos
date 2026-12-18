@@ -163,14 +163,14 @@ Note: Wave devices (e.g. Wave Nano, 60 GHz with 5 GHz backup) run Wave firmware,
   - `progress()`: Fetches the firmware download (not install!) progress.
   - `install()`: Installs the new firmware.
 
-- `airos.wave`: `AirOSWave` initializes like `airos.airos8`, plus the keyword-only `online_update_check` (default `False`) and `update_session` options
+- `airos.wave`: `AirOSWave` initializes like `airos.airos8`
 
   - `login()`: Authenticates with the device (`/api/v1.0/user/login`, session token in the `x-auth-token` header).
   - `status()`: Returns `WaveData`: `host`, `wireless` (the GigaBeam layout: `radio_60ghz` / `radio_5ghz`, `active_band`, `polling` link capacity, distance, availability, plus Wave-only values such as MCS, link score and the `remote` peer), `interfaces`, `gps` and the same `derived` block as airOS.
   - `raw_status()`: The combined raw `/device`, `/statistics` and `/interfaces` responses, plus only the configuration fields the model uses (hostname, network mode, country, and id / AP / PTP mode / SSID per wireless interface).
   - `async_is_wave(host, session, use_ssl)`: Returns `True` when the host answers the unauthenticated Wave device endpoint.
-  - `update_check()`: Wave devices don't report available updates themselves, so by default this raises `AirOSNotSupportedError`. With `online_update_check=True` it reads the running firmware from the device and asks Ubiquiti's firmware server (`fw-update.ubnt.com`, like the Wave web UI) for a newer one. Returns `{"update": True, "version", "checksum", "date", "url", "changelog"}` or `{"update": False, "version"}`. The request uses `update_session` when given, otherwise a short-lived session that verifies certificates (never the device session).
-  - `async_wave_update_check(session, firmware)`: The same check for a known firmware build string (`host.firmware` in `WaveData`), without contacting the device. It contacts Ubiquiti's server, so only call it when the user opted in, with a certificate-verifying session.
+  - `update_check()`: Asks the device to fetch Ubiquiti's firmware list (`fw-update.ubnt.com`) through its HTTPS proxy (`/api/v1.0/tools/proxy/https`), exactly as the Wave web UI does, so the library host contacts no third party. Returns `{"update": True, "version", "checksum", "date", "url", "changelog"}` or `{"update": False, "version"}`. Raises `AirOSDeviceConnectionError` when the device cannot reach the server.
+  - `async_wave_update_check(session, firmware)`: The same check made from the caller's host instead, for a known firmware build string (`host.firmware` in `WaveData`). It contacts Ubiquiti's server directly, so only use it when that is wanted, with a certificate-verifying session.
 
 - `airos.discovery`
   - `async_discover_devices(timeout: int)` mainly for consumption by HA's `config_flow` returning a dict mapping mac-addresses to discovered info.

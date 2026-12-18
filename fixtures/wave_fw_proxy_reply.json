@@ -1,0 +1,183 @@
+{
+  "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": "4267",
+    "Connection": "keep-alive",
+    "Vary": "Accept-Encoding, Origin",
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Expose-Headers": "WWW-Authenticate,Server-Authorization"
+  },
+  "data": {
+    "_embedded": {
+      "firmware": [
+        {
+          "channel": "release",
+          "created": "2026-12-17T12:40:11Z",
+          "file_size": 27358136,
+          "id": "0ec7e909-9506-4b14-b19b-7a5f8452cf2b",
+          "md5": "e03697dedaceaf3db9c55247b114716d",
+          "sha256_checksum": "fc142e036ba5917efea60b0e1c739df57d82b1ec2c53c9495ef2e90d3ec536f2",
+          "platform": "wave",
+          "product": "GMC",
+          "updated": "2026-12-17T12:40:15Z",
+          "tags": {
+            "fullVersion": "GMC.ipq5018.v4.1.3.0b67cd8c.261214.1500"
+          },
+          "version": "v4.1.3",
+          "version_major": 4,
+          "version_minor": 1,
+          "version_patch": 3,
+          "probability_computed": 0,
+          "_links": {
+            "self": {
+              "href": "https://fw-update.ui.com/api/firmware/0ec7e909-9506-4b14-b19b-7a5f8452cf2b"
+            },
+            "upload": [
+              {
+                "name": "data",
+                "href": "https://fw-update.ui.com/api/firmware/0ec7e909-9506-4b14-b19b-7a5f8452cf2b/data"
+              },
+              {
+                "name": "changelog",
+                "href": "https://fw-update.ui.com/api/firmware/0ec7e909-9506-4b14-b19b-7a5f8452cf2b/changelog"
+              }
+            ],
+            "data": {
+              "href": "https://fw-download.ubnt.com/data/GMC/9a9a-wave-4.1.3-29a68597-d001-513c-a8e6-3acfd8cfafcb.bin"
+            },
+            "changelog": {
+              "href": "https://fw-download.ubnt.com/changelog/GMC/9a9a-wave-4.1.3-29a68597-d001-513c-a8e6-3acfd8cfafcb"
+            }
+          }
+        },
+        {
+          "channel": "release",
+          "created": "2026-10-21T11:46:12Z",
+          "file_size": 27343317,
+          "id": "fcf33981-10f9-4648-9b96-dbc7df965e4e",
+          "md5": "04a52d876c83bed658fa723bf422378c",
+          "sha256_checksum": "44aa3e25794fde289c65070ad40211318d3bb3dbe8a4fc936052c86c677f50fd",
+          "platform": "wave",
+          "product": "GMC",
+          "updated": "2026-10-21T11:46:16Z",
+          "tags": {
+            "fullVersion": "GMC.ipq5018.v4.1.2.df6966da.261019.0949"
+          },
+          "version": "v4.1.2",
+          "version_major": 4,
+          "version_minor": 1,
+          "version_patch": 2,
+          "probability_computed": 0,
+          "_links": {
+            "self": {
+              "href": "https://fw-update.ui.com/api/firmware/fcf33981-10f9-4648-9b96-dbc7df965e4e"
+            },
+            "upload": [
+              {
+                "name": "data",
+                "href": "https://fw-update.ui.com/api/firmware/fcf33981-10f9-4648-9b96-dbc7df965e4e/data"
+              },
+              {
+                "name": "changelog",
+                "href": "https://fw-update.ui.com/api/firmware/fcf33981-10f9-4648-9b96-dbc7df965e4e/changelog"
+              }
+            ],
+            "data": {
+              "href": "https://fw-download.ubnt.com/data/GMC/212e-wave-4.1.2-fcf33981-10f9-4648-9b96-dbc7df965e4e.bin"
+            },
+            "changelog": {
+              "href": "https://fw-download.ubnt.com/changelog/GMC/212e-wave-4.1.2-fcf33981-10f9-4648-9b96-dbc7df965e4e"
+            }
+          }
+        },
+        {
+          "channel": "release",
+          "created": "2026-05-28T13:08:23Z",
+          "file_size": 27333691,
+          "id": "055e1711-2921-4d77-9e09-5f83c5c43988",
+          "md5": "3699d894a7af8f0d72f0800bf98d93ab",
+          "sha256_checksum": "ea5da0a4ad017719a5d3e519646c60bc190020f99e47cac6ed74071163498454",
+          "platform": "wave",
+          "product": "GMC",
+          "updated": "2026-05-28T13:08:28Z",
+          "tags": {
+            "fullVersion": "GMC.ipq5018.v4.1.1.afbcc2cb.260525.1241"
+          },
+          "version": "v4.1.1",
+          "version_major": 4,
+          "version_minor": 1,
+          "version_patch": 1,
+          "probability_computed": 0,
+          "_links": {
+            "self": {
+              "href": "https://fw-update.ui.com/api/firmware/055e1711-2921-4d77-9e09-5f83c5c43988"
+            },
+            "upload": [
+              {
+                "name": "data",
+                "href": "https://fw-update.ui.com/api/firmware/055e1711-2921-4d77-9e09-5f83c5c43988/data"
+              },
+              {
+                "name": "changelog",
+                "href": "https://fw-update.ui.com/api/firmware/055e1711-2921-4d77-9e09-5f83c5c43988/changelog"
+              }
+            ],
+            "data": {
+              "href": "https://fw-download.ubnt.com/data/GMC/5945-wave-4.1.1-055e1711-2921-4d77-9e09-5f83c5c43988.bin"
+            },
+            "changelog": {
+              "href": "https://fw-download.ubnt.com/changelog/GMC/5945-wave-4.1.1-055e1711-2921-4d77-9e09-5f83c5c43988"
+            }
+          }
+        },
+        {
+          "channel": "release",
+          "created": "2025-12-17T15:13:27Z",
+          "file_size": 28020181,
+          "id": "7b14b12f-26a0-4c9c-8822-c7409f4db9cb",
+          "md5": "a9317594ea4b00df45048b6c507d572c",
+          "sha256_checksum": "25ca1f348da11408ba2b3e2a00cf1148a19bf8fe2e8d770663ef59b9ae9e3e74",
+          "platform": "wave",
+          "product": "GMC",
+          "updated": "2025-12-17T15:13:49Z",
+          "tags": {
+            "fullVersion": "GMC.ipq5018.v4.1.0.0edad4ab.251212.0922"
+          },
+          "version": "v4.1.0",
+          "version_major": 4,
+          "version_minor": 1,
+          "version_patch": 0,
+          "probability_computed": 0,
+          "_links": {
+            "self": {
+              "href": "https://fw-update.ui.com/api/firmware/7b14b12f-26a0-4c9c-8822-c7409f4db9cb"
+            },
+            "upload": [
+              {
+                "name": "data",
+                "href": "https://fw-update.ui.com/api/firmware/7b14b12f-26a0-4c9c-8822-c7409f4db9cb/data"
+              },
+              {
+                "name": "changelog",
+                "href": "https://fw-update.ui.com/api/firmware/7b14b12f-26a0-4c9c-8822-c7409f4db9cb/changelog"
+              }
+            ],
+            "data": {
+              "href": "https://fw-download.ubnt.com/data/GMC/75ba-wave-4.1.0-7b14b12f-26a0-4c9c-8822-c7409f4db9cb.bin"
+            },
+            "changelog": {
+              "href": "https://fw-download.ubnt.com/changelog/GMC/75ba-wave-4.1.0-7b14b12f-26a0-4c9c-8822-c7409f4db9cb"
+            }
+          }
+        }
+      ]
+    },
+    "_links": {
+      "self": {
+        "href": "https://fw-update.ui.com/api/firmware"
+      }
+    }
+  },
+  "base64": false,
+  "statusCode": "HTTP/1.1 200 OK\r\n"
+}

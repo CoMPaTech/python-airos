@@ -4,13 +4,13 @@
 
 from __future__ import annotations
 
+import base64
 from collections.abc import AsyncGenerator, Callable
 import copy
 from dataclasses import dataclass, field
 import json
 from pathlib import Path
 from typing import Any
-from unittest.mock import patch
 
 import aiohttp
 from aiohttp import web
@@ -746,36 +746,104 @@ async def test_update_check_server_errors(
         await async_wave_update_check(session, FW_CURRENT, url=f"{device.url}{FW_PATH}")
 
 
-@pytest.mark.asyncio
-async def test_device_update_check(
-    device: FakeDevice, session: aiohttp.ClientSession
-) -> None:
-    """With the opt-in, update_check reads the firmware from the device first."""
+# --- Firmware update check through the device ---
+PROXY = f"{API}/tools/proxy/https"
+
+
+def _proxy_reply() -> dict[str, Any]:
+    """Real /tools/proxy/https reply of a Wave Nano on 4.1.2 (4.1.3 available)."""
+    return json.loads((FIXTURES / "wave_fw_proxy_reply.json").read_text("utf-8"))
+
+
+async def _logged_in(wave: AirOSWave, device: FakeDevice, proxy: Handler) -> None:
     _serve(device, _raw())
-    _fw_server(device, [_fw("v4.2.0")])
-    wave = AirOSWave(
-        device.url,
-        "user",
-        "pass",
-        session,
-        use_ssl=False,
-        online_update_check=True,
-        update_session=session,
-    )
+    device.on("POST", PROXY, proxy)
     await wave.login()
-    with patch("airos.wave.WAVE_FW_UPDATE_URL", f"{device.url}{FW_PATH}"):
-        result = await wave.update_check()
-    assert result["update"] is True
-    assert result["version"] == "4.2.0"
 
 
 @pytest.mark.asyncio
-async def test_device_update_check_off_by_default(
+async def test_device_update_check(wave: AirOSWave, device: FakeDevice) -> None:
+    """update_check asks the device to fetch the firmware list."""
+    await _logged_in(wave, device, reply(payload=_proxy_reply()))
+    result = await wave.update_check()
+
+    assert result["update"] is True
+    assert result["version"] == "4.1.3"
+    assert result["checksum"] == "e03697dedaceaf3db9c55247b114716d"
+    assert result["url"].endswith(".bin")
+    assert result["changelog"].startswith("https://fw-download.ubnt.com/changelog/")
+
+    headers, body = device.last("POST", PROXY)
+    assert headers["x-auth-token"] == "tok1"
+    assert json.loads(body) == {
+        "url": (
+            "https://fw-update.ubnt.com/api/firmware?filter=eq~~platform~~wave"
+            "&filter=eq~~product~~GMC&filter=eq~~channel~~release"
+            "&sort=-version&limit=4"
+        ),
+        "method": "GET",
+    }
+
+
+@pytest.mark.asyncio
+async def test_device_update_check_up_to_date(
     wave: AirOSWave, device: FakeDevice
 ) -> None:
-    """Without the opt-in no third-party server is contacted."""
-    _serve(device, _raw())
-    await wave.login()
+    """Without a newer firmware the running version is returned."""
+    proxy = _proxy_reply()
+    proxy["data"]["_embedded"]["firmware"] = [_fw("v4.1.2"), _fw("v4.1.1")]
+    await _logged_in(wave, device, reply(payload=proxy))
+    assert await wave.update_check() == {"update": False, "version": "4.1.2"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("encode", [False, True])
+async def test_device_update_check_string_body(
+    wave: AirOSWave, device: FakeDevice, encode: bool
+) -> None:
+    """A body passed as text, or base64 encoded, is decoded too."""
+    proxy = _proxy_reply()
+    text = json.dumps(proxy["data"])
+    proxy["data"] = base64.b64encode(text.encode()).decode() if encode else text
+    proxy["base64"] = encode
+    await _logged_in(wave, device, reply(payload=proxy))
+    assert (await wave.update_check())["version"] == "4.1.3"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("proxy", "error"),
+    [
+        (
+            {"statusCode": "HTTP/1.1 503 Service Unavailable\r\n", "data": ""},
+            airos.exceptions.AirOSDeviceConnectionError,
+        ),
+        ({"statusCode": "", "data": None}, airos.exceptions.AirOSDeviceConnectionError),
+        ({"unexpected": True}, airos.exceptions.AirOSDataMissingError),
+        (
+            {"statusCode": "HTTP/1.1 200 OK", "data": "not json"},
+            airos.exceptions.AirOSDataMissingError,
+        ),
+        (
+            {"statusCode": "HTTP/1.1 200 OK", "data": {"update": "error"}},
+            airos.exceptions.AirOSDataMissingError,
+        ),
+    ],
+)
+async def test_device_update_check_bad_replies(
+    wave: AirOSWave, device: FakeDevice, proxy: dict[str, Any], error: type
+) -> None:
+    """Failed or malformed proxy replies raise library exceptions."""
+    await _logged_in(wave, device, reply(payload=proxy))
+    with pytest.raises(error):
+        await wave.update_check()
+
+
+@pytest.mark.asyncio
+async def test_device_update_check_proxy_missing(
+    wave: AirOSWave, device: FakeDevice
+) -> None:
+    """Firmware without the proxy endpoint reports the check as not supported."""
+    await _logged_in(wave, device, reply(404))
     with pytest.raises(airos.exceptions.AirOSNotSupportedError):
         await wave.update_check()
-    assert ("GET", FW_PATH) not in device.sent
