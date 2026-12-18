@@ -47,8 +47,9 @@ WAVE_FAMILY = "wave"
 
 # Wave devices have no "update available" status of their own: the web UI
 # asks the device to fetch Ubiquiti's firmware list through its HTTPS proxy
-# (/tools/proxy/https), as AirOSWave.update_check() does. The standalone
-# async_wave_update_check() queries the server from the caller's host instead.
+# (/tools/proxy/https), as AirOSWave.update_check() does when enabled
+# (online_update_check=True). The standalone async_wave_update_check()
+# queries the server from the caller's host instead.
 WAVE_FW_UPDATE_URL = "https://fw-update.ubnt.com/api/firmware"
 WAVE_FW_UPDATE_TIMEOUT = 30
 # The device fetches the list itself, allow it some extra time (web UI: 60 s)
@@ -68,8 +69,15 @@ class AirOSWave(AirOS[WaveData]):
         password: str,
         session: aiohttp.ClientSession,
         use_ssl: bool = True,
+        *,
+        online_update_check: bool = False,
     ) -> None:
-        """Initialize AirOSWave class."""
+        """Initialize AirOSWave class.
+
+        ``online_update_check`` enables ``update_check()``, which has the
+        device contact Ubiquiti's firmware server. Off by default, so nothing
+        reaches out to the internet unless the caller asks for it.
+        """
         super().__init__(
             data_model=WaveData,
             host=host,
@@ -88,6 +96,7 @@ class AirOSWave(AirOS[WaveData]):
         self._configuration_url = f"{api}/system/airos/configuration"
         self._interfaces_url = f"{api}/interfaces"
         self._proxy_url = f"{api}/tools/proxy/https"
+        self._online_update_check = online_update_check
 
     # --- Authentication ---
     def _get_authenticated_headers(
@@ -219,13 +228,19 @@ class AirOSWave(AirOS[WaveData]):
 
     # --- Firmware update check ---
     async def update_check(self, force: bool = False) -> dict[str, Any]:
-        """Check for a newer firmware through the device.
+        """Check for a newer firmware through the device (opt-in).
 
-        Like the Wave web UI, the device itself fetches Ubiquiti's firmware
-        list (through its HTTPS proxy), so the caller's host contacts no
-        third party. Returns the airOS update check keys, see
-        async_wave_update_check. ``force`` is accepted for API compatibility.
+        Raises AirOSNotSupportedError unless the instance was created with
+        ``online_update_check=True``. When enabled, the device itself fetches
+        Ubiquiti's firmware list (through its HTTPS proxy), like the Wave web
+        UI, so the caller's host contacts no third party. Returns the airOS
+        update check keys, see async_wave_update_check. ``force`` is
+        accepted for API compatibility.
         """
+        if not self._online_update_check:
+            raise AirOSNotSupportedError(
+                "Wave firmware check is off, enable online_update_check"
+            )
         device = await self._request_json("GET", self._device_url, authenticated=True)
         firmware = _dict(_dict(device).get("identification")).get("firmware")
         query, version = _firmware_query(firmware)
