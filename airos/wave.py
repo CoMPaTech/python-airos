@@ -12,7 +12,6 @@ Point-to-point only: the status describes the single peer of the link.
 from __future__ import annotations
 
 import base64
-import binascii
 import json
 import logging
 import re
@@ -461,7 +460,7 @@ def _proxy_body(reply: Any) -> Any:
         if reply.get("base64"):
             body = base64.b64decode(body).decode()
         return json.loads(body)
-    except (binascii.Error, UnicodeDecodeError, ValueError) as err:
+    except ValueError as err:  # also binascii.Error and UnicodeDecodeError
         _LOGGER.error("Invalid firmware list in the proxy reply")
         raise AirOSDataMissingError("invalid firmware server response") from err
 
