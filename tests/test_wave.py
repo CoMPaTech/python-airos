@@ -840,6 +840,16 @@ async def test_device_update_check_bad_replies(
 
 
 @pytest.mark.asyncio
+async def test_device_update_check_device_offline(
+    wave: AirOSWave, device: FakeDevice
+) -> None:
+    """A device that cannot reach the server answers 500: connection error."""
+    await _logged_in(wave, device, reply(500))
+    with pytest.raises(airos.exceptions.AirOSDeviceConnectionError):
+        await wave.update_check()
+
+
+@pytest.mark.asyncio
 async def test_device_update_check_proxy_missing(
     wave: AirOSWave, device: FakeDevice
 ) -> None:

@@ -241,6 +241,13 @@ class AirOSWave(AirOS[WaveData]):
             raise AirOSNotSupportedError(
                 "Firmware check not supported by this Wave firmware"
             ) from err
+        except AirOSConnectionSetupError as err:
+            # The device answers 500 when it cannot fetch the list itself
+            # (e.g. no gateway or DNS configured on it)
+            _LOGGER.warning("The device could not fetch the firmware list")
+            raise AirOSDeviceConnectionError(
+                "firmware server unreachable from the device"
+            ) from err
         return _pick_update(_proxy_body(reply), version)
 
     # --- Not (yet) supported on Wave ---
