@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- `SUPPORTED_DEVICES.md` lists reported devices: models users confirmed working without sharing data, kept in `REPORTED` in `script/generate_supported_devices.py`. Starts with the PowerBeam 5AC (`PBE-5AC-Gen2`) and PowerBeam 5AC 620 (`PBE-5AC-620`), confirmed by Home Assistant users
+- `SUPPORTED_DEVICES.md` shows which firmware families the Home Assistant integration supports, and marks devices of a family it doesn't support yet (Wave)
+
 ## [0.8.1] - 2026-12-19
 
 ### Added
