@@ -138,7 +138,7 @@ if __name__ == "__main__":
 
 Note: For firmware 6 we only support the login and status calls currently.
 
-Note: Wave devices (e.g. Wave Nano, 60 GHz with 5 GHz backup) run Wave firmware, not airOS. `AirOSWave` supports the login, status and firmware update check calls only; other calls raise `AirOSNotSupportedError`. `async_get_firmware_data` reports them with `family == "wave"` (airOS devices report `"airos"`), always choose the class on `family` before `fw_major`.
+Note: Wave devices (e.g. Wave Nano, 60 GHz with 5 GHz backup) run Wave firmware, not airOS. `AirOSWave` supports login and status (point-to-point links), plus an opt-in firmware update check; other calls raise `AirOSNotSupportedError`. `async_get_firmware_data` reports them with `family == "wave"` (airOS devices report `"airos"`), always choose the class on `family` before `fw_major`.
 
 ### Classes
 
@@ -163,14 +163,14 @@ Note: Wave devices (e.g. Wave Nano, 60 GHz with 5 GHz backup) run Wave firmware,
   - `progress()`: Fetches the firmware download (not install!) progress.
   - `install()`: Installs the new firmware.
 
-- `airos.wave`: `AirOSWave` initializes like `airos.airos8`
+- `airos.wave`: `AirOSWave` initializes like `airos.airos8`, plus the keyword-only `online_update_check` (default `False`) and `update_session` options
 
   - `login()`: Authenticates with the device (`/api/v1.0/user/login`, session token in the `x-auth-token` header).
-  - `status()`: Returns `WaveData`: `host`, `wireless` (mode, link capacity, distance, per radio `radios` for the 60 GHz `main` and 5 GHz `backup` link, the `remote` peer), `interfaces`, `gps` and the same `derived` block as airOS.
-  - `raw_status()`: The combined raw `/device`, `/statistics`, `/system/airos/configuration` (with the WPA passphrase removed) and `/interfaces` responses.
+  - `status()`: Returns `WaveData`: `host`, `wireless` (the GigaBeam layout: `radio_60ghz` / `radio_5ghz`, `active_band`, `polling` link capacity, distance, availability, plus Wave-only values such as MCS, link score and the `remote` peer), `interfaces`, `gps` and the same `derived` block as airOS.
+  - `raw_status()`: The combined raw `/device`, `/statistics` and `/interfaces` responses, plus only the configuration fields the model uses (hostname, network mode, country, and id / AP / PTP mode / SSID per wireless interface).
   - `async_is_wave(host, session, use_ssl)`: Returns `True` when the host answers the unauthenticated Wave device endpoint.
-  - `update_check()`: Reads the running firmware from the device and asks Ubiquiti's firmware server (`fw-update.ubnt.com`, like the Wave web UI) for a newer one. Returns `{"update": True, "version", "checksum", "date", "url", "changelog"}` or `{"update": False, "version"}`. Pass `update_session=` to the constructor to use a certificate-verifying session for the server.
-  - `async_wave_update_check(session, firmware)`: The same check for a known firmware build string (`host.firmware` in `WaveData`), without contacting the device.
+  - `update_check()`: Wave devices don't report available updates themselves, so by default this raises `AirOSNotSupportedError`. With `online_update_check=True` it reads the running firmware from the device and asks Ubiquiti's firmware server (`fw-update.ubnt.com`, like the Wave web UI) for a newer one. Returns `{"update": True, "version", "checksum", "date", "url", "changelog"}` or `{"update": False, "version"}`. The request uses `update_session` when given, otherwise a short-lived session that verifies certificates (never the device session).
+  - `async_wave_update_check(session, firmware)`: The same check for a known firmware build string (`host.firmware` in `WaveData`), without contacting the device. It contacts Ubiquiti's server, so only call it when the user opted in, with a certificate-verifying session.
 
 - `airos.discovery`
   - `async_discover_devices(timeout: int)` mainly for consumption by HA's `config_flow` returning a dict mapping mac-addresses to discovered info.

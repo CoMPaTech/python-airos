@@ -16,7 +16,13 @@ import aiohttp
 from aiohttp import web
 import pytest
 
-from airos.data import DerivedWirelessMode, DerivedWirelessRole, NetRole, WaveData
+from airos.data import (
+    DerivedWirelessMode,
+    DerivedWirelessRole,
+    GBEBand,
+    NetRole,
+    WaveData,
+)
 import airos.exceptions
 from airos.helpers import async_get_firmware_data
 from airos.wave import (
@@ -199,6 +205,68 @@ async def test_login_without_token(wave: AirOSWave, device: FakeDevice) -> None:
 
 
 @pytest.mark.asyncio
+async def test_login_invalid_json_not_connected(
+    wave: AirOSWave, device: FakeDevice
+) -> None:
+    """A 200 login with a token but no valid JSON leaves the client disconnected."""
+    device.on(
+        "POST",
+        f"{API}/user/login",
+        reply(body="<html>", headers={"x-auth-token": "tok1"}),
+    )
+    with pytest.raises(airos.exceptions.AirOSDataMissingError):
+        await wave.login()
+    assert wave.connected is False
+    with pytest.raises(airos.exceptions.AirOSDeviceConnectionError):
+        await wave.raw_status()
+
+
+@pytest.mark.asyncio
+async def test_failed_relogin_clears_session(
+    wave: AirOSWave, device: FakeDevice
+) -> None:
+    """A rejected relogin drops the previous token and connected flag."""
+    _serve(device, _raw())
+    await wave.login()
+    device.on("POST", f"{API}/user/login", reply(401))
+    with pytest.raises(airos.exceptions.AirOSConnectionAuthenticationError):
+        await wave.login()
+    assert wave.connected is False
+    assert "x-auth-token" not in wave._get_authenticated_headers()  # noqa: SLF001
+
+
+@pytest.mark.asyncio
+async def test_login_redirect_rejected(wave: AirOSWave, device: FakeDevice) -> None:
+    """A redirected login is not followed and does not log in."""
+    device.on(
+        "POST",
+        f"{API}/user/login",
+        reply(302, headers={"Location": "http://elsewhere.local/login"}),
+    )
+    with pytest.raises(airos.exceptions.AirOSConnectionSetupError):
+        await wave.login()
+    assert wave.connected is False
+
+
+@pytest.mark.asyncio
+async def test_token_from_redirected_response_ignored(
+    wave: AirOSWave, device: FakeDevice
+) -> None:
+    """A token on a response reached through a redirect is not adopted."""
+    raw = _raw()
+    _serve(device, raw)
+    device.on("GET", f"{API}/device", reply(302, headers={"Location": f"{API}/moved"}))
+    device.on(
+        "GET",
+        f"{API}/moved",
+        reply(payload=raw["device"], headers={"x-auth-token": "other"}),
+    )
+    await wave.login()
+    await wave.raw_status()
+    assert device.last("GET", f"{API}/statistics")[0]["x-auth-token"] == "tok1"
+
+
+@pytest.mark.asyncio
 async def test_status_when_not_connected(wave: AirOSWave) -> None:
     """status() before login raises a connection error."""
     with pytest.raises(airos.exceptions.AirOSDeviceConnectionError):
@@ -229,13 +297,30 @@ async def test_status_wave_nano_ap_ptp(wave: AirOSWave, device: FakeDevice) -> N
     assert status.derived.mode == DerivedWirelessMode.PTP
 
     wireless = status.wireless
-    assert wireless.active_radio == "main"
-    assert wireless.distance == 238
-    assert [r.id for r in wireless.radios] == ["main", "backup"]
-    main, backup = wireless.radios
-    assert (main.frequency, main.signal, main.remote_signal) == (64800, -59, -57)
+    assert wireless.essid == "REDACTED"
+    assert wireless.active_band == GBEBand.GHZ_60
+    assert (wireless.frequency, wireless.distance, wireless.antenna_gain) == (
+        64800,
+        238,
+        41,
+    )
+    assert wireless.polling.dl_capacity == 1000000
+    assert wireless.polling.ul_capacity == 1000000
+    assert (wireless.rx_rate, wireless.tx_rate) == (137892, 80510)
+    assert (wireless.service_time, wireless.link_time) == (179753, 179753)
+    assert wireless.link_availability == 100.0
+
+    main, backup = wireless.radio_60ghz, wireless.radio_5ghz
+    assert (main.linked, main.frequency, main.channel_width) == (True, 64800, 2160)
+    assert (main.signal, main.remote_signal, main.snr) == (-59, -57, None)
+    assert (main.uptime, main.connected_time, main.availability) == (
+        179659,
+        179671,
+        100.0,
+    )
     assert main.active is True
-    assert backup.active is False
+    assert (backup.linked, backup.frequency, backup.active) == (True, 5765, False)
+    assert (backup.dl_capacity, backup.ul_capacity) == (401450, 96320)
     assert backup.noise_floor == -91
     assert wireless.remote is not None
     assert wireless.remote.hostname == "WaveNano-STA"
@@ -246,19 +331,36 @@ async def test_status_wave_nano_ap_ptp(wave: AirOSWave, device: FakeDevice) -> N
 
 
 @pytest.mark.asyncio
-async def test_raw_status_strips_secrets(wave: AirOSWave, device: FakeDevice) -> None:
-    """The WPA passphrase never leaves raw_status()."""
+async def test_raw_status_keeps_only_needed_configuration(
+    wave: AirOSWave, device: FakeDevice
+) -> None:
+    """Only the configuration fields the model uses leave raw_status()."""
     raw = _raw()
-    raw["configuration"]["wireless"]["interfaces"][0]["encryption"] = {
+    configuration = raw["configuration"]
+    configuration["wireless"]["interfaces"][0]["encryption"] = {
         "type": "wpa2",
         "passphrase": "supersecret",
     }
+    configuration["services"] = {"snmp": {"community": "alsosecret"}}
+    configuration["network"]["radius"] = {"secret": "thirdsecret"}
     _serve(device, raw)
     await wave.login()
     result = await wave.raw_status()
 
-    assert "supersecret" not in json.dumps(result)
-    assert "encryption" not in result["configuration"]["wireless"]["interfaces"][0]
+    dumped = json.dumps(result)
+    for secret in ("supersecret", "alsosecret", "thirdsecret"):
+        assert secret not in dumped
+    assert result["configuration"] == {
+        "system": {"hostname": "WaveNano-AP"},
+        "network": {"mode": "bridge"},
+        "wireless": {
+            "country": "US",
+            "interfaces": [
+                {"id": "main", "apMode": True, "ptpMode": True, "ssid": "REDACTED"},
+                {"id": "backup", "apMode": True, "ptpMode": True, "ssid": "REDACTED"},
+            ],
+        },
+    }
 
 
 @pytest.mark.asyncio
@@ -297,18 +399,42 @@ def test_no_link_still_parses() -> None:
         radio["linkState"] = "disconnected"
     data = WaveData.from_dict(AirOSWave.derived_data(raw))
 
-    assert data.wireless.remote is None
-    assert data.wireless.active_radio is None
-    assert data.wireless.distance is None
-    assert {r.link_state for r in data.wireless.radios} == {"disconnected"}
-    assert data.wireless.radios[0].signal is None
+    wireless = data.wireless
+    assert wireless.remote is None
+    assert wireless.active_band is None
+    assert wireless.distance is None
+    for radio in (wireless.radio_60ghz, wireless.radio_5ghz):
+        assert radio.linked is False
+        assert radio.link_state == "disconnected"
+        assert radio.signal is None
+        assert radio.uptime is None
+
+
+def test_zero_traffic_rates_kept() -> None:
+    """Idle link rates of 0 are reported as 0, not as missing."""
+    raw = copy.deepcopy(_raw())
+    raw["statistics"][0]["wireless"]["linkQuality"]["counters"] = {
+        "rxRate": 0,
+        "txRate": 0,
+    }
+    data = WaveData.from_dict(AirOSWave.derived_data(raw))
+    assert (data.wireless.rx_rate, data.wireless.tx_rate) == (0, 0)
+
+
+def test_backup_active_band() -> None:
+    """Traffic on the backup radio reports the 5 GHz band."""
+    raw = copy.deepcopy(_raw())
+    for link in raw["statistics"][0]["wireless"]["peers"][0]["local"]:
+        link["active"] = link["id"] == "backup"
+    data = WaveData.from_dict(AirOSWave.derived_data(raw))
+    assert data.wireless.active_band == GBEBand.GHZ_5
 
 
 def test_normalize_statistics_as_dict() -> None:
     """Statistics as a bare object (not a list) are accepted."""
     raw = _raw()
     raw["statistics"] = raw["statistics"][0]
-    assert normalize_wave_status(raw)["wireless"]["active_radio"] == "main"
+    assert normalize_wave_status(raw)["wireless"]["active_band"] == "60ghz"
 
 
 def test_ha_fixture_up_to_date() -> None:
@@ -403,6 +529,32 @@ async def test_get_firmware_data_wave(
         "mac": "00:00:5E:00:00:01",
         "family": "wave",
     }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "auth_handler",
+    [
+        None,  # 404: airOS takes the v6 path and fails on /status.cgi
+        reply(body="<html>Wave</html>"),  # 200 HTML page
+    ],
+)
+async def test_get_firmware_data_wave_any_airos_failure(
+    device: FakeDevice, session: aiohttp.ClientSession, auth_handler: Any
+) -> None:
+    """Wave detection does not depend on how the airOS login fails."""
+    if auth_handler is not None:
+        device.on("POST", "/api/auth", auth_handler)
+    device.on(
+        "GET",
+        f"{API}/public/device",
+        reply(payload={"identification": {"family": "wave"}}),
+    )
+    _serve(device, _raw())
+    result = await async_get_firmware_data(
+        device.url, "user", "pass", session, use_ssl=False
+    )
+    assert result["family"] == "wave"
 
 
 @pytest.mark.asyncio
@@ -572,12 +724,32 @@ async def test_update_check_server_errors(
 async def test_device_update_check(
     device: FakeDevice, session: aiohttp.ClientSession
 ) -> None:
-    """AirOSWave.update_check reads the firmware from the device first."""
+    """With the opt-in, update_check reads the firmware from the device first."""
     _serve(device, _raw())
     _fw_server(device, [_fw("v4.2.0")])
-    wave = AirOSWave(device.url, "user", "pass", session, use_ssl=False)
+    wave = AirOSWave(
+        device.url,
+        "user",
+        "pass",
+        session,
+        use_ssl=False,
+        online_update_check=True,
+        update_session=session,
+    )
     await wave.login()
     with patch("airos.wave.WAVE_FW_UPDATE_URL", f"{device.url}{FW_PATH}"):
         result = await wave.update_check()
     assert result["update"] is True
     assert result["version"] == "4.2.0"
+
+
+@pytest.mark.asyncio
+async def test_device_update_check_off_by_default(
+    wave: AirOSWave, device: FakeDevice
+) -> None:
+    """Without the opt-in no third-party server is contacted."""
+    _serve(device, _raw())
+    await wave.login()
+    with pytest.raises(airos.exceptions.AirOSNotSupportedError):
+        await wave.update_check()
+    assert ("GET", FW_PATH) not in device.sent

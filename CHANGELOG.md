@@ -6,11 +6,13 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- Support for Ubiquiti Wave devices (Wave firmware, verified on a Wave Nano running 4.1.2 as PTP access point) through the new `AirOSWave` class returning `WaveData`, login and status only
-- `async_get_firmware_data` recognises Wave devices (which reject the airOS login) and returns a new `family` key: `"wave"` or `"airos"`
+- Support for Ubiquiti Wave devices (Wave firmware, verified on a Wave Nano running 4.1.2 as PTP access point) through the new `AirOSWave` class returning `WaveData`, login and status only, point-to-point links
+- `WaveData` follows the GigaBeam layout: `wireless.radio_60ghz` / `radio_5ghz` (`WaveRadio`, a `RadioGBE` with Wave-only extras such as MCS, link score, EIRP and remote signal), `active_band` (`GBEBand`), `polling` link capacity, `antenna_gain`, `service_time` / `link_time` / `link_availability`, plus link traffic `rx_rate` / `tx_rate`
+- `async_get_firmware_data` probes for a Wave device whenever the airOS login or status fails (401, 404, HTML page, ...) and returns a new `family` key: `"wave"` or `"airos"`. The probe uses a 10 s timeout
 - `Wave Nano` (`Wave-Nano`) SKU in the model map
 - Wave detection also returns `devmodel` (added to `DetectDeviceData` in 0.7.0)
-- `AirOSWave.update_check()` and `async_wave_update_check()`: ask Ubiquiti's firmware server (`fw-update.ubnt.com`, as the Wave web UI does) for a newer firmware, returns the airOS update check keys
+- Opt-in Wave firmware check: with `AirOSWave(..., online_update_check=True)`, `update_check()` asks Ubiquiti's firmware server (`fw-update.ubnt.com`, as the Wave web UI does) and returns the airOS update check keys; off by default (raises `AirOSNotSupportedError`). `async_wave_update_check()` does the same for a known firmware build
+- `AirOSWave.raw_status()` only passes on the configuration fields the model uses, so no configured secret leaves the library
 - `script/generate_ha_fixture.py` handles Wave raw state, fixture `airos_wave_nano_ap-ptp.json`
 
 ### Changed

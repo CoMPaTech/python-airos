@@ -1541,139 +1541,28 @@
     }
   ],
   "configuration": {
+    "system": {
+      "hostname": "WaveNano-AP"
+    },
     "network": {
-      "interfaces": {
-        "data": {
-          "mgmtVLAN": null,
-          "ipv6": {
-            "addressType": "REDACTED",
-            "cidr": null
-          },
-          "vlan": null,
-          "carrierDrop": {
-            "thresholdTimerUp": 60,
-            "thresholdTimerDown": 60,
-            "rxThresholdUp": 250,
-            "txThresholdUp": 250,
-            "rxThresholdDown": 250,
-            "txThresholdDown": 250,
-            "waitForSession": false,
-            "enableEthernetNoSession": true,
-            "enabled": false
-          },
-          "ipv4": {
-            "defaultGateway": "REDACTED",
-            "mode": "REDACTED",
-            "cidr": "REDACTED"
-          }
-        }
-      },
-      "dnsServers": [
-        {
-          "version": "v4",
-          "address": "192.0.2.4"
-        },
-        {
-          "version": "v4",
-          "address": "192.0.2.5"
-        }
-      ],
-      "hasAdvancedConfiguration": false,
-      "mtu": 1500,
-      "physicalPorts": [
-        {
-          "flowControl": null,
-          "id": "eth0",
-          "name": null,
-          "speed": "auto",
-          "enabled": null
-        }
-      ],
       "mode": "bridge"
     },
     "wireless": {
       "country": "US",
       "interfaces": [
         {
+          "id": "main",
           "apMode": true,
           "ptpMode": true,
-          "outputPower": {
-            "auto": true,
-            "eirp": null
-          },
-          "frequency": {
-            "auto": false,
-            "tx": 64800
-          },
-          "id": "main",
-          "enabled": true,
-          "obeyRegulatoryRules": true,
-          "clientIsolation": false,
-          "antenna": {
-            "id": 1,
-            "gain": null,
-            "cableLoss": null
-          },
-          "gpsSync": {
-            "enabled": true,
-            "frameOffset": 0
-          },
-          "waveAi": true,
-          "mcastEnhance": false,
-          "channelWidth": {
-            "auto": true,
-            "tx": null
-          },
-          "macAccessControlList": {
-            "list": [],
-            "enabled": false,
-            "policy": "REDACTED"
-          },
           "ssid": "REDACTED"
         },
         {
+          "id": "backup",
           "apMode": true,
           "ptpMode": true,
-          "frequency": {
-            "auto": false,
-            "tx": 5765
-          },
-          "id": "backup",
-          "outputPower": {
-            "auto": false,
-            "eirp": 30
-          },
-          "ssid": "REDACTED",
-          "channelWidth": {
-            "auto": false,
-            "tx": 40
-          },
-          "antenna": {
-            "id": 1,
-            "gain": null,
-            "cableLoss": null
-          },
-          "enabled": true,
-          "mcastEnhance": false,
-          "clientIsolation": false,
-          "macAccessControlList": {
-            "list": [],
-            "enabled": false,
-            "policy": "REDACTED"
-          },
-          "obeyRegulatoryRules": true
+          "ssid": "REDACTED"
         }
       ]
-    },
-    "system": {
-      "hostname": "WaveNano-AP",
-      "location": {
-        "hgt": 0
-      },
-      "uiLanguage": "en_US",
-      "ledsOff": true,
-      "timezone": "America/Los_Angeles",
-      "analyticsEnabled": true
     }
   },
   "interfaces": [

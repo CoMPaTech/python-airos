@@ -6,6 +6,7 @@ token comes back in the ``x-auth-token`` response header and is sent back in
 the same request header (the device may refresh it on any response).
 
 Verified against a Wave Nano on firmware 4.1.2 configured as PTP access point.
+Point-to-point only: the status describes the single peer of the link.
 """
 
 from __future__ import annotations
@@ -14,17 +15,26 @@ import json
 import logging
 import re
 from typing import Any
+from urllib.parse import urlsplit
 
 import aiohttp
 
 from .base import AirOS, _build_base_url
-from .data import DerivedWirelessMode, DerivedWirelessRole, WaveData
+from .data import (
+    DerivedWirelessMode,
+    DerivedWirelessRole,
+    GBEBand,
+    WaveData,
+    _gbe_percentage,
+)
 from .exceptions import (
     AirOSConnectionAuthenticationError,
+    AirOSConnectionSetupError,
     AirOSDataMissingError,
     AirOSDeviceConnectionError,
     AirOSKeyDataMissingError,
     AirOSNotSupportedError,
+    AirOSUrlNotFoundError,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -33,13 +43,14 @@ WAVE_API_PATH = "/api/v1.0"
 WAVE_TOKEN_HEADER = "x-auth-token"
 WAVE_FAMILY = "wave"
 
-# Wave devices do not check for updates themselves: the web UI asks
-# Ubiquiti's firmware server directly (same query as below).
+# Wave devices do not report available updates themselves: the web UI asks
+# Ubiquiti's firmware server (same query as below). The library only does so
+# when the caller opts in (online_update_check=True).
 WAVE_FW_UPDATE_URL = "https://fw-update.ubnt.com/api/firmware"
 WAVE_FW_UPDATE_TIMEOUT = 30
 
-# Removed from the configuration before it leaves this module
-_SECRET_KEYS = {"encryption", "passphrase", "password", "psk", "securitykey"}
+# Unauthenticated detection probe, kept short (runs during setup flows)
+WAVE_PROBE_TIMEOUT = 10
 
 
 class AirOSWave(AirOS[WaveData]):
@@ -53,13 +64,17 @@ class AirOSWave(AirOS[WaveData]):
         session: aiohttp.ClientSession,
         use_ssl: bool = True,
         *,
+        online_update_check: bool = False,
         update_session: aiohttp.ClientSession | None = None,
     ) -> None:
         """Initialize AirOSWave class.
 
-        ``update_session`` is used for Ubiquiti's firmware server (defaults to
-        ``session``). Pass one that verifies certificates when ``session``
-        does not (Wave devices use self-signed certificates).
+        ``online_update_check`` lets ``update_check()`` ask Ubiquiti's firmware
+        server (fw-update.ubnt.com); off by default, as the device itself does
+        not report available updates. ``update_session`` is used for that
+        request; without it a short-lived session that verifies certificates
+        is used, never the device session (Wave devices use self-signed
+        certificates).
         """
         super().__init__(
             data_model=WaveData,
@@ -78,7 +93,7 @@ class AirOSWave(AirOS[WaveData]):
         self._statistics_url = f"{api}/statistics"
         self._configuration_url = f"{api}/system/airos/configuration"
         self._interfaces_url = f"{api}/interfaces"
-        self._login_urls = [self._login_url]
+        self._online_update_check = online_update_check
         self._update_session = update_session
 
     # --- Authentication ---
@@ -97,40 +112,69 @@ class AirOSWave(AirOS[WaveData]):
             headers[WAVE_TOKEN_HEADER] = self._auth_token
         return headers
 
-    def _store_auth_data(self, response: aiohttp.ClientResponse) -> None:
-        """Store the session token from the login response."""
-        self._auth_token = response.headers.get(WAVE_TOKEN_HEADER)
+    def _from_device(self, response: aiohttp.ClientResponse) -> bool:
+        """Return True when the response came straight from the device."""
+        return not response.history and _origin(str(response.url)) == _origin(
+            self.base_url
+        )
 
     def _on_response(self, response: aiohttp.ClientResponse) -> None:
         """Keep the session token current, the device may refresh it."""
         token = response.headers.get(WAVE_TOKEN_HEADER)
-        if token:
+        if token and self._from_device(response):
             self._auth_token = token
 
     async def login(self) -> None:
-        """Login to a Wave device."""
-        # The login response (re)sets the token, None when the header is absent
-        payload = {"username": self.username, "password": self.password}
-        response = await self._request_json(
-            "POST",
-            self._login_url,
-            json_data=payload,
-            headers={"X-Requested-With": "XMLHttpRequest"},
-        )
+        """Login to a Wave device.
+
+        The session (token and connected flag) is only set after the device
+        itself answered with a valid login; any failure clears it.
+        """
+        self._auth_token = None
+        self.connected = False
+        token, result = await self._post_login()
         # Device answers {"readOnly": false, "error": 0, "statusCode": 200}
-        error = response.get("error") if isinstance(response, dict) else None
-        if not self._auth_token or error not in (None, 0):
-            self._auth_token = None
-            self.connected = False
+        error = result.get("error") if isinstance(result, dict) else None
+        if not token or error not in (None, 0):
             _LOGGER.error("Wave login did not return a session token")
             raise AirOSConnectionAuthenticationError("Wave login failed")
+        self._auth_token = token
+        self.connected = True
+
+    async def _post_login(self) -> tuple[str | None, Any]:
+        """POST the credentials, return (token, parsed body); no redirects."""
+        payload = {"username": self.username, "password": self.password}
+        try:
+            async with self.session.post(
+                self._login_url,
+                json=payload,
+                headers={"X-Requested-With": "XMLHttpRequest"},
+                allow_redirects=False,
+            ) as response:
+                if response.status in (401, 403):
+                    raise AirOSConnectionAuthenticationError("Wave login rejected")
+                if response.status == 404:
+                    raise AirOSUrlNotFoundError("Wave login not found")
+                if response.status != 200 or not self._from_device(response):
+                    _LOGGER.error("Unexpected Wave login response %s", response.status)
+                    raise AirOSConnectionSetupError("unexpected login response")
+                token = response.headers.get(WAVE_TOKEN_HEADER)
+                text = await response.text()
+        except (TimeoutError, aiohttp.ClientError) as err:
+            _LOGGER.error("Error during Wave login to %s: %s", self._login_url, err)
+            raise AirOSDeviceConnectionError from err
+        try:
+            return token, json.loads(text)
+        except ValueError as err:
+            _LOGGER.error("Invalid JSON in the Wave login response")
+            raise AirOSDataMissingError from err
 
     # --- Status ---
     async def raw_status(self) -> dict[str, Any]:
         """Retrieve the raw (unflattened) device state.
 
-        Combines /device, /statistics, /system/airos/configuration (secrets
-        removed) and /interfaces into one dict.
+        Combines /device, /statistics, /interfaces and the few configuration
+        fields the model needs (see _configuration_subset) into one dict.
         """
         device = await self._request_json("GET", self._device_url, authenticated=True)
         statistics = await self._request_json(
@@ -145,7 +189,7 @@ class AirOSWave(AirOS[WaveData]):
         return {
             "device": device,
             "statistics": statistics,
-            "configuration": _strip_secrets(configuration),
+            "configuration": _configuration_subset(configuration),
             "interfaces": interfaces,
         }
 
@@ -182,17 +226,24 @@ class AirOSWave(AirOS[WaveData]):
 
     # --- Firmware update check ---
     async def update_check(self, force: bool = False) -> dict[str, Any]:
-        """Check Ubiquiti's firmware server for a newer firmware.
+        """Check Ubiquiti's firmware server for a newer firmware (opt-in).
 
-        Reads the running firmware from the device, then queries the server
-        (see async_wave_update_check). ``force`` is accepted for API
-        compatibility; there is no device-side cache to bypass.
+        Raises AirOSNotSupportedError unless the instance was created with
+        ``online_update_check=True``: Wave devices do not report available
+        updates themselves. When enabled, reads the running firmware from the
+        device, then queries the server (see async_wave_update_check).
+        ``force`` is accepted for API compatibility.
         """
+        if not self._online_update_check:
+            raise AirOSNotSupportedError(
+                "Wave devices do not report updates, enable online_update_check"
+            )
         device = await self._request_json("GET", self._device_url, authenticated=True)
         firmware = _dict(_dict(device).get("identification")).get("firmware")
-        return await async_wave_update_check(
-            self._update_session or self.session, firmware
-        )
+        if self._update_session is not None:
+            return await async_wave_update_check(self._update_session, firmware)
+        async with aiohttp.ClientSession() as update_session:
+            return await async_wave_update_check(update_session, firmware)
 
     # --- Not (yet) supported on Wave ---
 
@@ -239,7 +290,12 @@ async def async_is_wave(
     """Return True if host answers the (unauthenticated) Wave device endpoint."""
     url = f"{_build_base_url(host, use_ssl)}{WAVE_API_PATH}/public/device"
     try:
-        async with session.request("GET", url, allow_redirects=False) as response:
+        async with session.request(
+            "GET",
+            url,
+            allow_redirects=False,
+            timeout=aiohttp.ClientTimeout(total=WAVE_PROBE_TIMEOUT),
+        ) as response:
             if response.status != 200:
                 return False
             data = json.loads(await response.text())
@@ -317,6 +373,9 @@ async def async_wave_update_check(
 ) -> dict[str, Any]:
     """Ask Ubiquiti's firmware server for a newer Wave firmware.
 
+    This contacts a third-party server from the caller's host; only call it
+    when the user opted in. Pass a session that verifies certificates.
+
     ``firmware`` is the full build string from the device (``host.firmware``
     in WaveData). Returns the same keys as the airOS update check:
     ``{"update": True, "version", "checksum", "date", "url", "changelog"}``
@@ -383,17 +442,32 @@ async def async_wave_update_check(
 
 
 # --- Flattening of the raw Wave API state ---
-def _strip_secrets(data: Any) -> Any:
-    """Recursively drop secret-bearing keys (e.g. the WPA passphrase)."""
-    if isinstance(data, dict):
-        return {
-            k: _strip_secrets(v)
-            for k, v in data.items()
-            if not (isinstance(k, str) and k.lower() in _SECRET_KEYS)
-        }
-    if isinstance(data, list):
-        return [_strip_secrets(v) for v in data]
-    return data
+def _configuration_subset(configuration: Any) -> dict[str, Any]:
+    """Keep only the configuration fields the model needs.
+
+    The full configuration may hold secrets (WPA passphrase, RADIUS secret,
+    SNMP community, ...), so nothing else leaves this module.
+    """
+    configuration = _dict(configuration)
+    wireless = _dict(configuration.get("wireless"))
+    return {
+        "system": {"hostname": _dict(configuration.get("system")).get("hostname")},
+        "network": {"mode": _dict(configuration.get("network")).get("mode")},
+        "wireless": {
+            "country": wireless.get("country"),
+            "interfaces": [
+                {k: _dict(i).get(k) for k in ("id", "apMode", "ptpMode", "ssid")}
+                for i in _list(wireless.get("interfaces"))
+            ],
+        },
+    }
+
+
+def _origin(url: str) -> tuple[str, str, int | None]:
+    """Return (scheme, host, port) of a URL, with the default port filled in."""
+    parts = urlsplit(url)
+    default = {"http": 80, "https": 443}.get(parts.scheme)
+    return parts.scheme, (parts.hostname or "").lower(), parts.port or default
 
 
 def _dict(value: Any) -> dict[str, Any]:
@@ -465,13 +539,20 @@ def _radio_temperature(temperatures: Any, radio_id: Any) -> Any:
     )
 
 
+# Wave radio id -> WaveWireless field and GigaBeam band
+_RADIO_SLOTS = {
+    "main": ("radio_60ghz", GBEBand.GHZ_60.value),
+    "backup": ("radio_5ghz", GBEBand.GHZ_5.value),
+}
+
+
 def _wave_radio(
     radio: dict[str, Any],
     peer: dict[str, Any],
     capability_radios: list[Any],
     temperatures: Any,
 ) -> dict[str, Any]:
-    """Build one radio entry from its statistics and the peer's link data."""
+    """Build one radio (GigaBeam layout plus Wave extras)."""
     radio_id = radio.get("id")
     local_link = _find(peer.get("local"), "id", radio_id)
     remote_link = _find(peer.get("remote"), "id", radio_id)
@@ -482,19 +563,31 @@ def _wave_radio(
     )
     score = _dict(local_quality.get("linkScore"))
     output_power = _dict(radio.get("outputPower"))
+    link_state = radio.get("linkState") or local_link.get("linkState")
+    connected = local_link.get("connected")
     return _compact(
         {
-            "id": radio_id,
-            "name": _find(capability_radios, "id", radio_id).get("name")
-            or remote_link.get("name"),
-            "link_state": radio.get("linkState") or local_link.get("linkState"),
-            "active": local_link.get("active"),
-            "connected": local_link.get("connected"),
+            # GigaBeam (RadioGBE) fields
+            "linked": connected
+            if isinstance(connected, bool)
+            else link_state == "connected",
             "frequency": _dict(radio.get("frequency")).get("center"),
             "channel_width": _dict(radio.get("channelWidth")).get("tx"),
+            "signal": local_quality.get("signal"),
+            "dl_capacity": capacity.get("dl"),
+            "ul_capacity": capacity.get("ul"),
+            "uptime": local_link.get("connectionTime"),
+            "connected_time": radio.get("serviceUptime"),
+            "availability": _gbe_percentage(
+                radio.get("serviceUptime"), radio.get("serviceTime")
+            ),
+            # Wave-only extras
+            "name": _find(capability_radios, "id", radio_id).get("name")
+            or remote_link.get("name"),
+            "link_state": link_state,
+            "active": local_link.get("active"),
             "eirp": output_power.get("eirp"),
             "tx_power": output_power.get("conducted"),
-            "signal": local_quality.get("signal"),
             "ideal_signal": local_quality.get("idealSignal"),
             "remote_signal": _dict(remote_link.get("linkQuality")).get("signal"),
             "noise_floor": local_quality.get("noiseFloor"),
@@ -503,13 +596,10 @@ def _wave_radio(
             "rx_mcs": mcs.get("rxIdx"),
             "tx_modulation": mcs.get("txLabel"),
             "rx_modulation": mcs.get("rxLabel"),
-            "dl_capacity": capacity.get("dl"),
-            "ul_capacity": capacity.get("ul"),
             "combined_capacity": capacity.get("combined"),
             "dl_link_score": score.get("dl"),
             "ul_link_score": score.get("ul"),
             "temperature": _radio_temperature(temperatures, radio_id),
-            "service_uptime": radio.get("serviceUptime"),
             "service_downtime": radio.get("serviceDowntime"),
         }
     )
@@ -520,19 +610,23 @@ def _wave_radios(
     peer: dict[str, Any],
     capability_radios: list[Any],
     temperatures: Any,
-) -> tuple[list[dict[str, Any]], Any]:
-    """Build all radio entries and the id of the first radio carrying traffic."""
-    radios = []
-    active_radio = None
+) -> dict[str, Any]:
+    """Build radio_60ghz / radio_5ghz, active_band and antenna_gain."""
+    result: dict[str, Any] = {}
     for item in _list(wireless_stats.get("radios")):
         radio = _dict(item)
-        radio_id = radio.get("id")
-        if active_radio is None and _find(peer.get("local"), "id", radio_id).get(
-            "active"
-        ):
-            active_radio = radio_id
-        radios.append(_wave_radio(radio, peer, capability_radios, temperatures))
-    return radios, active_radio
+        slot = _RADIO_SLOTS.get(str(radio.get("id")))
+        if slot is None or slot[0] in result:
+            continue
+        field_name, band = slot
+        result[field_name] = _wave_radio(radio, peer, capability_radios, temperatures)
+        if "active_band" not in result and _find(
+            peer.get("local"), "id", radio.get("id")
+        ).get("active"):
+            result["active_band"] = band
+        if band == GBEBand.GHZ_60.value:
+            result["antenna_gain"] = _dict(radio.get("antenna")).get("gain")
+    return result
 
 
 def _wave_remote(remote_common: dict[str, Any]) -> dict[str, Any] | None:
@@ -607,21 +701,35 @@ def normalize_wave_status(raw: dict[str, Any]) -> dict[str, Any]:
     peer = _dict(peers[0]) if peers else {}
     remote_common = _dict(peer.get("common"))
 
-    radios, active_radio = _wave_radios(
+    radios = _wave_radios(
         wireless_stats, peer, capability_radios, device_stats.get("temperatures")
     )
-    link_capacity = _dict(_dict(wireless_stats.get("linkQuality")).get("capacity"))
+    link_quality = _dict(wireless_stats.get("linkQuality"))
+    link_capacity = _dict(link_quality.get("capacity"))
+    counters = _dict(link_quality.get("counters"))
     wireless = {
+        "essid": main_cfg.get("ssid"),
         "ap_mode": main_cfg.get("apMode"),
         "ptp_mode": main_cfg.get("ptpMode"),
-        "radios": radios,
-        "country": wireless_cfg.get("country"),
+        "polling": _compact(
+            {
+                "dl_capacity": link_capacity.get("dl"),
+                "ul_capacity": link_capacity.get("ul"),
+            }
+        ),
+        "frequency": _dict(radios.get("radio_60ghz")).get("frequency"),
         "distance": remote_common.get("distance"),
+        **radios,
+        "service_time": wireless_stats.get("serviceTime"),
+        "link_time": wireless_stats.get("serviceUptime"),
+        "link_availability": _gbe_percentage(
+            wireless_stats.get("serviceUptime"), wireless_stats.get("serviceTime")
+        ),
+        "country": wireless_cfg.get("country"),
         "carrier_dropped": _dict(wireless_stats.get("carrierDrop")).get("dropped"),
-        "active_radio": active_radio,
-        "dl_capacity": link_capacity.get("dl"),
-        "ul_capacity": link_capacity.get("ul"),
         "combined_capacity": link_capacity.get("combined"),
+        "rx_rate": counters.get("rxRate"),
+        "tx_rate": counters.get("txRate"),
         "remote": _wave_remote(remote_common),
     }
 

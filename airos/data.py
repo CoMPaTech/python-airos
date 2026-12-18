@@ -1014,19 +1014,19 @@ class GigaBeamData(AirOSDataBaseClass):
 
 
 @dataclass
-class WaveRadio(AirOSDataClass):
-    """One radio and its link to the peer ("main" 60 GHz, "backup" 5 GHz)."""
+class WaveRadio(RadioGBE):
+    """One Wave radio: the GigaBeam radio fields plus Wave-only extras.
 
-    id: str
+    Same layout as GigaBeam (``uptime`` is the current link session,
+    ``connected_time`` the radio's service uptime and ``availability`` that as
+    a percentage of the radio's service time). ``snr`` has no Wave source.
+    """
+
     name: str | None = None
     link_state: str | None = None  # e.g. "connected"
     active: bool | None = None  # Carrying traffic (backup is idle while main is up)
-    connected: bool | None = None
-    frequency: int | None = None  # Center frequency in MHz
-    channel_width: int | None = None  # MHz
     eirp: int | None = None  # dBm
     tx_power: int | None = None  # Conducted, dBm
-    signal: int | None = None  # dBm, as received locally
     ideal_signal: int | None = None
     remote_signal: int | None = None  # dBm, as received by the peer
     noise_floor: int | None = None
@@ -1035,14 +1035,11 @@ class WaveRadio(AirOSDataClass):
     rx_mcs: int | None = None
     tx_modulation: str | None = None  # e.g. "QPSK"
     rx_modulation: str | None = None
-    dl_capacity: int | None = None
-    ul_capacity: int | None = None
-    combined_capacity: int | None = None
+    combined_capacity: int | None = None  # kbps
     dl_link_score: int | None = None  # 0-100
     ul_link_score: int | None = None
     temperature: int | None = None
-    service_uptime: int | None = None
-    service_downtime: int | None = None
+    service_downtime: int | None = None  # seconds
 
 
 @dataclass
@@ -1061,20 +1058,31 @@ class WaveRemote(AirOSDataClass):
 
 @dataclass
 class WaveWireless(AirOSDataClass):
-    """Wireless link summary."""
+    """Wireless link summary, field names and units as WirelessGBE.
 
+    Point-to-point only: the single peer is the other end of the link.
+    ``distance`` and ``frequency`` are optional because a Wave without a
+    link (or without radio data) has no value for them.
+    """
+
+    essid: str
     ap_mode: bool
     ptp_mode: bool
-    radios: list[WaveRadio]
-    country: str | None = None
+    polling: Polling6  # Capacity of the link, kbps
+    frequency: int | None = None  # MHz, of the 60 GHz radio
     distance: int | None = None  # meters
+    antenna_gain: int | None = None  # dBi, of the 60 GHz radio
+    active_band: GBEBand | None = None
+    radio_60ghz: WaveRadio = field(default_factory=WaveRadio)
+    radio_5ghz: WaveRadio = field(default_factory=WaveRadio)
+    service_time: int | None = None  # seconds
+    link_time: int | None = None  # seconds with the link up
+    link_availability: float | None = None  # percentage of service_time
+    country: str | None = None
     carrier_dropped: bool | None = None
-    active_radio: str | None = None  # id of the radio carrying traffic
-    dl_capacity: int | None = None
-    ul_capacity: int | None = None
-    combined_capacity: int | None = None
-    rx_rate: int | None = None
-    tx_rate: int | None = None
+    combined_capacity: int | None = None  # kbps
+    rx_rate: int | None = None  # kbps, current wireless traffic
+    tx_rate: int | None = None  # kbps
     remote: WaveRemote | None = None
 
 

@@ -11,12 +11,21 @@ from .exceptions import (
     AirOSConnectionSetupError,
     AirOSDataMissingError,
     AirOSDeviceConnectionError,
+    AirOSException,
     AirOSKeyDataMissingError,
     AirOSTLSCompatibilityError,
 )
 from .wave import WAVE_FAMILY, AirOSWave, async_is_wave
 
 _LOGGER = logging.getLogger(__name__)
+
+_DETECTION_ERRORS: dict[type[Exception], str] = {
+    AirOSConnectionSetupError: "Error connecting to device",
+    AirOSDeviceConnectionError: "Error connecting to device",
+    AirOSConnectionAuthenticationError: "Authentication error connecting to device",
+    AirOSDataMissingError: "Authentication error connecting to device",
+    AirOSKeyDataMissingError: "Key data missing from device",
+}
 
 
 class DetectDeviceData(TypedDict):
@@ -38,9 +47,9 @@ async def async_get_firmware_data(
 ) -> DetectDeviceData:
     """Connect to a device and return the major firmware version.
 
-    Wave devices (e.g. Wave Nano) reject the airOS login; they are recognised
-    through their unauthenticated device endpoint and reported with
-    ``family == "wave"``.
+    When the airOS login or status fails in any way, the device is probed
+    for a Wave (e.g. Wave Nano) through its unauthenticated device endpoint;
+    Wave devices are reported with ``family == "wave"``.
     """
     detect_device: AirOS8 = AirOS8(host, username, password, session, use_ssl)
 
@@ -50,24 +59,15 @@ async def async_get_firmware_data(
     except AirOSTLSCompatibilityError:
         _LOGGER.exception("TLS compatibility error during API call to %s", host)
         raise
-    except (
-        AirOSConnectionSetupError,
-        AirOSDeviceConnectionError,
-    ):
-        _LOGGER.exception("Error connecting to device at %s", host)
-        raise
-    except AirOSConnectionAuthenticationError:
+    except AirOSException as err:
+        # Whatever the airOS attempt failed on (401, 404, an HTML page, ...),
+        # the device may be a Wave, which has its own API
         if await async_is_wave(host, session, use_ssl):
             return await _async_get_wave_firmware_data(
                 host, username, password, session, use_ssl
             )
-        _LOGGER.exception("Authentication error connecting to device at %s", host)
-        raise
-    except AirOSDataMissingError:
-        _LOGGER.exception("Authentication error connecting to device at %s", host)
-        raise
-    except AirOSKeyDataMissingError:
-        _LOGGER.exception("Key data missing from device at %s", host)
+        message = _DETECTION_ERRORS.get(type(err), "Error")
+        _LOGGER.exception("%s at %s", message, host)
         raise
 
     return {
