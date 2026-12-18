@@ -1061,7 +1061,8 @@ class WaveWireless(AirOSDataClass):
     """Wireless link summary, field names and units as WirelessGBE.
 
     Point-to-point only: the single peer is the other end of the link.
-    ``distance`` and ``frequency`` are optional because a Wave without a
+    Downlink capacity is AP to station on both ends of the link (Wave reports
+    it that way, no swap needed). ``distance`` and ``frequency`` are optional because a Wave without a
     link (or without radio data) has no value for them.
     """
 

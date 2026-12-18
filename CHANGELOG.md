@@ -13,7 +13,7 @@ All notable changes to this project will be documented in this file.
 - Wave detection also returns `devmodel` (added to `DetectDeviceData` in 0.7.0)
 - Opt-in Wave firmware check: with `AirOSWave(..., online_update_check=True)`, `update_check()` asks Ubiquiti's firmware server (`fw-update.ubnt.com`, as the Wave web UI does) and returns the airOS update check keys; off by default (raises `AirOSNotSupportedError`). `async_wave_update_check()` does the same for a known firmware build
 - `AirOSWave.raw_status()` only passes on the configuration fields the model uses, so no configured secret leaves the library
-- `script/generate_ha_fixture.py` handles Wave raw state, fixture `airos_wave_nano_ap-ptp.json`
+- `script/generate_ha_fixture.py` handles Wave raw state, fixtures `airos_wave_nano_ap-ptp.json` and `airos_wave_nano_sta-ptp.json` (both ends of one PTP link)
 
 ### Changed
 

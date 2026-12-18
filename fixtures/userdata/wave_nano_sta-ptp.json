@@ -1,0 +1,1638 @@
+{
+  "device": {
+    "capabilities": {
+      "tools": [
+        "AIROS_SPEEDTEST",
+        "ANTENNA_ALIGNMENT",
+        "SITE_SURVEY",
+        "UPLOAD_PROXY",
+        "FILEPACK",
+        "WATCHDOG",
+        "PROXY_SNMP",
+        "LINK_CHECK",
+        "DISCOVERY_SCANNER",
+        "PROXY_HTTPS",
+        "SPEEDTEST",
+        "TUNNEL",
+        "TRACEROUTE",
+        "PING",
+        "DNS_RESOLVE",
+        "WS_TUNNEL"
+      ],
+      "device": {
+        "supportStaticRoutes": {
+          "router": true,
+          "bridge": false
+        },
+        "supportFirewall": {
+          "modes": {
+            "router": true,
+            "bridge": false
+          },
+          "protocols": [
+            "ip",
+            "udp",
+            "tcp",
+            "icmp"
+          ]
+        },
+        "defaultFallbackAddress": "192.0.2.10/24",
+        "supportWirelessTrafficShaping": {
+          "opmode": {
+            "ptp": {
+              "ap": false,
+              "sta": true
+            },
+            "ptmp": {
+              "ap": false,
+              "sta": true
+            }
+          },
+          "limits": {
+            "uplinkBurst": {
+              "configurable": false
+            },
+            "downlinkRate": {
+              "range": {
+                "min": 1000,
+                "max": 1000000
+              },
+              "configurable": true
+            },
+            "uplinkRate": {
+              "range": {
+                "min": 1000,
+                "max": 1000000
+              },
+              "configurable": true
+            },
+            "downlinkBurst": {
+              "configurable": false
+            }
+          }
+        },
+        "supportAccessControlList": {
+          "opmode": {
+            "ptp": {
+              "ap": true,
+              "sta": false
+            },
+            "ptmp": {
+              "ap": false,
+              "sta": false
+            }
+          },
+          "maxActiveCount": 32
+        },
+        "minFwVersion": "4.1.0",
+        "supportOption82": {
+          "remoteIds": [
+            "mac",
+            "custom"
+          ],
+          "wirelessNetworkModes": {
+            "bridge": {
+              "ptp": {
+                "ap": false,
+                "sta": false
+              },
+              "ptmp": {
+                "ap": true,
+                "sta": true
+              }
+            }
+          }
+        },
+        "supportTrafficShaping": {
+          "ptp": {
+            "ap": false,
+            "sta": true
+          },
+          "ptmp": {
+            "ap": false,
+            "sta": true
+          }
+        },
+        "supportPhysicalPortManagement": false,
+        "supportPhysicalPortsConfiguration": true,
+        "supportedUdapiVersion": [
+          "1.0"
+        ],
+        "supportWirelessCarrierDrop": {
+          "ptp": {
+            "ap": false,
+            "sta": true
+          },
+          "ptmp": {
+            "ap": false,
+            "sta": true
+          }
+        },
+        "supportPtmpSta": true,
+        "supportPtmpAp": false,
+        "supportCarrierDrop": true,
+        "supportPtpSta": true,
+        "supportWirelessNetwork": {
+          "router": {
+            "ptp": {
+              "ap": false,
+              "sta": false
+            },
+            "ptmp": {
+              "ap": false,
+              "sta": true
+            }
+          },
+          "bridge": {
+            "ptp": {
+              "ap": true,
+              "sta": true
+            },
+            "ptmp": {
+              "ap": true,
+              "sta": true
+            }
+          }
+        },
+        "supportPtpAp": true,
+        "supportRouter": true,
+        "globalMtuRange": {
+          "min": 1280,
+          "max": 2024
+        },
+        "supportPositioning": true,
+        "gps": true,
+        "supportWirelessDataVLAN": {
+          "opmode": {
+            "ptp": {
+              "ap": false,
+              "sta": false
+            },
+            "ptmp": {
+              "ap": false,
+              "sta": true
+            }
+          },
+          "range": {
+            "min": 1,
+            "max": 4094
+          }
+        },
+        "supportDataVLAN": true,
+        "supportedFirmwares": [
+          {
+            "minVersion": "4.1.0",
+            "flavor": "GMC"
+          }
+        ],
+        "hasGlobalMTU": true,
+        "hasGlobalLoadBalance": false,
+        "supportCrashReporting": true,
+        "extReset": true,
+        "gpsLeds": 1,
+        "rssiLeds": 0,
+        "supportManagementVLAN": true,
+        "supportLedsOff": true,
+        "supportSystemLog": true,
+        "supportFirmwareUpgrade": true,
+        "supportDeviceBackup": true,
+        "supportAnalytics": false,
+        "supportSetup": false,
+        "supportBLELargeFileTransfer": true,
+        "supportFastApply": false,
+        "supportRunningFirmwareUpgradeDiscard": false,
+        "supportQuickFactoryReset": false,
+        "supportEirpChannelSelection": true,
+        "supportUpgradeMetadata": true,
+        "supportFirmwareUpgradeDiscard": true,
+        "supportOrientation": true,
+        "supportUsernameChange": true,
+        "supportPPPoE": false,
+        "supportUPnP": false,
+        "supportManagementConfig": false,
+        "supportFallbackConfig": true,
+        "supportDFSPrescan": false,
+        "poePassthrough": false
+      },
+      "interfaces": [
+        {
+          "supportReset": false,
+          "supportDelete": false,
+          "configurable": false,
+          "type": "wireless",
+          "supportBlock": false,
+          "id": "wlan0",
+          "name": "60 GHz"
+        },
+        {
+          "supportReset": false,
+          "supportDelete": false,
+          "configurable": false,
+          "type": "wireless",
+          "supportBlock": false,
+          "id": "ath0",
+          "name": "5 GHz Backup"
+        },
+        {
+          "supportDisable": false,
+          "supportPOEIn": true,
+          "supportPOE": false,
+          "media": "GE",
+          "speedValues": [
+            "auto",
+            "10-half",
+            "10-full",
+            "100-half",
+            "100-full",
+            "1000-full"
+          ],
+          "name": "Ethernet Port",
+          "supportFlowControl": false,
+          "supportRename": true,
+          "supportVLAN": false,
+          "supportReset": false,
+          "supportDelete": false,
+          "supportBlock": false,
+          "configurable": true,
+          "supportPPPoE": false,
+          "type": "ethernet",
+          "maxMTU": 2024,
+          "id": "eth0",
+          "supportCableTest": true
+        }
+      ],
+      "services": [
+        "UNMS",
+        "NTP",
+        "LLDP",
+        "SYSTEM_LOG",
+        "WEB_SERVER",
+        "DISCOVERY_RESPONDER",
+        "SSH_SERVER",
+        "PING_WATCHDOG",
+        "SNMP_AGENT",
+        "BLUETOOTH_MANAGEMENT"
+      ],
+      "timeouts": {
+        "upgrade": 50,
+        "reboot": 180
+      },
+      "vlanSwitching": {
+        "supported": false
+      },
+      "configurationInterface": {
+        "web": {
+          "metadata": {
+            "hashFile": "/usr/share/www/.metadata/files-sha256.json",
+            "hashSig": "/usr/share/www/.metadata/files-sha256.sig"
+          },
+          "supported": true
+        }
+      },
+      "radios": [
+        {
+          "ssidLength": 32,
+          "name": "60 GHz",
+          "peer_limit": 1,
+          "failover": {
+            "signal": {
+              "max": -60,
+              "min": -75,
+              "diff": 1
+            },
+            "modes": {
+              "ptp": {
+                "ap": false,
+                "sta": true
+              },
+              "ptmp": {
+                "ap": false,
+                "sta": true
+              }
+            }
+          },
+          "antenna": {
+            "default": 1,
+            "values": [
+              {
+                "builtIn": true,
+                "gain": 41,
+                "id": 1,
+                "name": "WAVE-NANO-60G"
+              }
+            ],
+            "customSupported": false
+          },
+          "txpower": {
+            "offset": 0,
+            "min": -4,
+            "max": 20
+          },
+          "channelWidths": {
+            "ptp": [
+              540,
+              1080,
+              2160
+            ],
+            "ptmp": [
+              540,
+              1080,
+              2160
+            ]
+          },
+          "id": "main",
+          "ieeeModes": [
+            "mode_11ad"
+          ],
+          "features": [
+            "AUTO_TXPOWER_AP_PTP",
+            "AUTO_TXPOWER_STA",
+            "AUTO_FREQ_STA",
+            "AUTO_CHANBW_STA",
+            "WAVE_AI",
+            "BEAM_FORMING",
+            "SITE_SURVEY",
+            "LOCK_TO_AP",
+            "GPS_SYNC"
+          ]
+        },
+        {
+          "ssidLength": 32,
+          "name": "5 GHz Backup",
+          "peer_limit": 1,
+          "antenna": {
+            "default": 1,
+            "values": [
+              {
+                "builtIn": true,
+                "gain": 19,
+                "id": 1,
+                "name": "WAVE-NANO-5G"
+              }
+            ],
+            "customSupported": false
+          },
+          "txpower": {
+            "offset": 0,
+            "min": 3,
+            "max": 25
+          },
+          "channelWidths": {
+            "ptp": [
+              20,
+              40,
+              80
+            ],
+            "ptmp": [
+              20,
+              40,
+              80
+            ]
+          },
+          "id": "backup",
+          "ieeeModes": [
+            "mode_11ax"
+          ],
+          "features": [
+            "AUTO_FREQ_STA",
+            "AUTO_CHANBW_STA",
+            "MANUAL_TXPOWER",
+            "EIRP_SUPPORT",
+            "DISABLEABLE",
+            "TOGGLEABLE_AP_PTP",
+            "TOGGLEABLE_STA_PTP",
+            "TOGGLEABLE_STA_PTMP",
+            "AUTO_FREQ_AP_PTP",
+            "SITE_SURVEY",
+            "SITE_SURVEY_CH_USAGE",
+            "LOCK_TO_AP"
+          ]
+        }
+      ]
+    },
+    "identification": {
+      "mac": "00:00:5E:00:00:11",
+      "model": "Wave-Nano",
+      "firmware": "GMC.ipq5018.v4.1.2.df6966da.261019.0949",
+      "serverVersion": "4.1.2",
+      "firmwareVersion": "4.1.2",
+      "subsystemID": "a658",
+      "product": "Wave Nano",
+      "regulatory": {
+        "nccId": "CCAH23LP4620T3",
+        "icId": "6545A-WAVENANO",
+        "fccId": "SWX-WAVENANO",
+        "emiClass": "A",
+        "minSeparationDistance": 502,
+        "powerSource": "48V/0.65A GigE"
+      },
+      "family": "wave",
+      "bridgeVersion": "0.33.0-no-git"
+    },
+    "errorCodes": []
+  },
+  "statistics": [
+    {
+      "wireless": {
+        "peers": [
+          {
+            "common": {
+              "gps": {
+                "alt": 0.0,
+                "fix": true,
+                "lon": 0.0,
+                "lat": 0.0,
+                "lastSync": 0,
+                "timeSyncEnabled": false,
+                "sats": 11,
+                "dop": 0.83,
+                "dim": 3,
+                "hgt": 0.0
+              },
+              "mgmtIp": "192.0.2.11",
+              "countryCode": "US",
+              "carrierDrop": {
+                "dropped": false
+              },
+              "hostname": "WaveNano-AP",
+              "netMode": "bridge",
+              "uptime": 1162740,
+              "interfaces": [
+                {
+                  "status": {
+                    "enabled": true,
+                    "type": "wireless",
+                    "mtu": 1500
+                  },
+                  "statistics": {
+                    "rxErrors": 0,
+                    "rxPackets": 115532415,
+                    "rxBytes": 156828681942,
+                    "txBytes": 75402066502,
+                    "txPPS": 175,
+                    "rxPPS": 654,
+                    "txRate": 397930,
+                    "errors": 0,
+                    "rxRate": 6612196,
+                    "dropped": 0,
+                    "txErrors": 0,
+                    "txDropped": 0,
+                    "rxDropped": 0,
+                    "txPackets": 275986643
+                  },
+                  "id": "wlan0",
+                  "name": "60 GHz"
+                },
+                {
+                  "status": {
+                    "enabled": true,
+                    "type": "wireless",
+                    "mtu": 1500
+                  },
+                  "statistics": {
+                    "rxErrors": 0,
+                    "rxPackets": 10441,
+                    "rxBytes": 7873561,
+                    "txBytes": 30180239,
+                    "txPPS": 0,
+                    "rxPPS": 0,
+                    "txRate": 0,
+                    "errors": 18,
+                    "rxRate": 0,
+                    "dropped": 0,
+                    "txErrors": 18,
+                    "txDropped": 0,
+                    "rxDropped": 0,
+                    "txPackets": 147299
+                  },
+                  "id": "ath0",
+                  "name": "5 GHz Backup"
+                },
+                {
+                  "status": {
+                    "plugged": true,
+                    "type": "ethernet",
+                    "enabled": true,
+                    "media": "GE",
+                    "currentSpeed": "1000-full",
+                    "mtu": 1500
+                  },
+                  "statistics": {
+                    "rxErrors": 0,
+                    "rxPackets": 276616052,
+                    "rxBytes": 70372271283,
+                    "txBytes": 1228242955514,
+                    "txPPS": 660,
+                    "rxPPS": 178,
+                    "txRate": 6636396,
+                    "errors": 0,
+                    "rxRate": 358385,
+                    "dropped": 0,
+                    "txErrors": 0,
+                    "txDropped": 0,
+                    "rxDropped": 0,
+                    "txPackets": 878309313
+                  },
+                  "id": "eth0",
+                  "name": "Ethernet Port"
+                },
+                {
+                  "status": {
+                    "enabled": true,
+                    "type": "bridge",
+                    "mtu": 1500
+                  },
+                  "statistics": {
+                    "rxErrors": 0,
+                    "rxPackets": 3775106,
+                    "rxBytes": 2441439757,
+                    "txBytes": 3080719889,
+                    "txPPS": 4,
+                    "rxPPS": 5,
+                    "txRate": 16807,
+                    "errors": 0,
+                    "rxRate": 17278,
+                    "dropped": 0,
+                    "txErrors": 0,
+                    "txDropped": 0,
+                    "rxDropped": 0,
+                    "txPackets": 3140061
+                  },
+                  "id": "br0",
+                  "name": "Data"
+                }
+              ],
+              "cpu": [
+                {
+                  "usage": 6,
+                  "identifier": "core 1"
+                },
+                {
+                  "usage": 1,
+                  "identifier": "core 2"
+                }
+              ],
+              "ram": {
+                "usage": 48,
+                "free": 214650880,
+                "total": 420794368
+              },
+              "linkQuality": {
+                "linkScore": {
+                  "ul": 50,
+                  "dl2": 48,
+                  "ul2": 48,
+                  "dl": 50
+                }
+              },
+              "orientation": {
+                "tilt24": -0.75,
+                "tilt": -0.7,
+                "roll": -2.3,
+                "roll24": -2.16
+              },
+              "serviceUptime": 1162690,
+              "timestamp": 1797562294303,
+              "counters": {
+                "txRate": 6699656,
+                "rxPackets": 33760197,
+                "rxBytes": 158973055350,
+                "txPackets": 115543025,
+                "txBytes": 10765644130,
+                "txPPS": 657,
+                "rxRate": 397930,
+                "rxPPS": 175
+              },
+              "serviceTime": 1162690,
+              "distance": 237,
+              "identification": {
+                "model": "Wave-Nano",
+                "firmware": "GMC.ipq5018.v4.1.2.df6966da.261019.0949",
+                "family": "wave",
+                "mac": "00:00:5E:00:00:12",
+                "subsystemID": "a658",
+                "product": "Wave Nano",
+                "firmwareVersion": "4.1.2"
+              },
+              "ntpClient": {
+                "timeSyncEnabled": true,
+                "lastSync": 1797562052
+              },
+              "powerTime": 1162740
+            },
+            "local": [
+              {
+                "connectionTime": 175680,
+                "active": true,
+                "linkQuality": {
+                  "capacity": {
+                    "combinedIdeal": 2000000,
+                    "combined": 1751750,
+                    "dl": 1000000,
+                    "dlIdeal": 1000000,
+                    "ulIdeal": 1000000,
+                    "ul": 1000000
+                  },
+                  "signalHistogram": {
+                    "maxSignal": -45,
+                    "minSignal": -84,
+                    "period": 50,
+                    "histogram": [
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      1,
+                      3,
+                      1,
+                      0,
+                      4,
+                      1,
+                      1,
+                      1,
+                      106,
+                      80,
+                      145,
+                      141,
+                      68,
+                      12,
+                      12813,
+                      151756,
+                      642663,
+                      318851,
+                      33654,
+                      1,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  },
+                  "signal": -57,
+                  "linkScore": {
+                    "dl24": 49,
+                    "dl": 50,
+                    "ul": 50,
+                    "dl2": 48,
+                    "ul2": 48,
+                    "ul24": 49
+                  },
+                  "airtime": {
+                    "ul": 0.5,
+                    "dl": 0.2
+                  },
+                  "idealSignal": -23,
+                  "signalDay": -57,
+                  "mcs": {
+                    "rxHistogram": [
+                      {
+                        "rate": 1,
+                        "idx": 0,
+                        "value": 0
+                      },
+                      {
+                        "rate": 2,
+                        "idx": 1,
+                        "value": 83
+                      },
+                      {
+                        "rate": 2,
+                        "idx": 2,
+                        "value": 69
+                      },
+                      {
+                        "rate": 2,
+                        "idx": 3,
+                        "value": 32
+                      },
+                      {
+                        "rate": 2,
+                        "idx": 4,
+                        "value": 26
+                      },
+                      {
+                        "rate": 2,
+                        "idx": 5,
+                        "value": 0
+                      },
+                      {
+                        "rate": 4,
+                        "idx": 6,
+                        "value": 6
+                      },
+                      {
+                        "rate": 4,
+                        "idx": 7,
+                        "value": 10
+                      },
+                      {
+                        "rate": 4,
+                        "idx": 8,
+                        "value": 128
+                      },
+                      {
+                        "rate": 4,
+                        "idx": 9,
+                        "value": 12697670
+                      },
+                      {
+                        "rate": 8,
+                        "idx": 10,
+                        "value": 0
+                      },
+                      {
+                        "rate": 8,
+                        "idx": 11,
+                        "value": 0
+                      },
+                      {
+                        "rate": 8,
+                        "idx": 12,
+                        "value": 0
+                      }
+                    ],
+                    "rxIdxIdeal": 12,
+                    "txIdxIdeal": 12,
+                    "rxLabel": "QPSK",
+                    "txLabel": "QPSK",
+                    "rxIdx": 9,
+                    "txIdx": 9,
+                    "txRate": 4,
+                    "rxRate": 4
+                  }
+                },
+                "linkState": "active",
+                "connected": true,
+                "id": "main",
+                "remoteId": "main"
+              },
+              {
+                "connectionTime": 1162710,
+                "active": false,
+                "linkQuality": {
+                  "capacity": {
+                    "combinedIdeal": 401450,
+                    "combined": 248885,
+                    "dl": 401450,
+                    "dlIdeal": 401450,
+                    "ulIdeal": 401450,
+                    "ul": 96320
+                  },
+                  "signal": -51,
+                  "idealSignalPerChain": [
+                    -48,
+                    -48
+                  ],
+                  "signalPerChain": [
+                    -55,
+                    -53
+                  ],
+                  "signalHistogram": {
+                    "maxSignal": -45,
+                    "minSignal": -84,
+                    "period": 50,
+                    "histogram": [
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      1,
+                      2,
+                      0,
+                      1,
+                      8,
+                      16,
+                      18,
+                      16,
+                      16,
+                      27,
+                      38,
+                      208,
+                      2489,
+                      51398,
+                      453015,
+                      567749,
+                      76700,
+                      8549,
+                      119,
+                      13,
+                      1
+                    ]
+                  },
+                  "noiseFloor": -90,
+                  "linkScore": {
+                    "dl24": 96,
+                    "dl": 100,
+                    "ul": 24,
+                    "dl2": 93,
+                    "ul2": 24,
+                    "ul24": 35
+                  },
+                  "idealSignal": -48,
+                  "signalDay": -51,
+                  "mcs": {
+                    "rxHistogram": [
+                      {
+                        "rate": 1,
+                        "idx": 0,
+                        "value": 0
+                      },
+                      {
+                        "rate": 2,
+                        "idx": 1,
+                        "value": 0
+                      },
+                      {
+                        "rate": 2,
+                        "idx": 2,
+                        "value": 3
+                      },
+                      {
+                        "rate": 4,
+                        "idx": 3,
+                        "value": 11
+                      },
+                      {
+                        "rate": 4,
+                        "idx": 4,
+                        "value": 6
+                      },
+                      {
+                        "rate": 6,
+                        "idx": 5,
+                        "value": 8
+                      },
+                      {
+                        "rate": 6,
+                        "idx": 6,
+                        "value": 8
+                      },
+                      {
+                        "rate": 6,
+                        "idx": 7,
+                        "value": 7
+                      },
+                      {
+                        "rate": 8,
+                        "idx": 8,
+                        "value": 8
+                      },
+                      {
+                        "rate": 8,
+                        "idx": 9,
+                        "value": 135
+                      },
+                      {
+                        "rate": 10,
+                        "idx": 10,
+                        "value": 41367
+                      },
+                      {
+                        "rate": 10,
+                        "idx": 11,
+                        "value": 105729
+                      }
+                    ],
+                    "rxIdxIdeal": 11,
+                    "txIdxIdeal": 11,
+                    "rxLabel": "1024QAM",
+                    "txLabel": "16QAM",
+                    "rxIdx": 11,
+                    "txIdx": 3,
+                    "txRate": 4,
+                    "rxRate": 10
+                  }
+                },
+                "linkState": "connected",
+                "connected": true,
+                "id": "backup",
+                "remoteId": "backup"
+              }
+            ],
+            "remote": [
+              {
+                "gps": {
+                  "alt": 0.0,
+                  "fix": true,
+                  "lon": 0.0,
+                  "lat": 0.0,
+                  "lastSync": 0,
+                  "timeSyncEnabled": false,
+                  "sats": 11,
+                  "dop": 0.83,
+                  "dim": 3,
+                  "hgt": 0.0
+                },
+                "remoteId": "main",
+                "serviceActiveTime": 1162545,
+                "serviceDowntime": 0,
+                "connected": true,
+                "name": "60 GHz",
+                "linkQuality": {
+                  "signalHistogram": {
+                    "maxSignal": -45,
+                    "minSignal": -84,
+                    "period": 50,
+                    "histogram": [
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      1,
+                      2,
+                      1,
+                      1,
+                      1,
+                      12,
+                      25,
+                      63,
+                      85,
+                      60,
+                      1,
+                      62,
+                      387,
+                      16309,
+                      127223,
+                      308545,
+                      349323,
+                      292951,
+                      60500,
+                      4710,
+                      40,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  },
+                  "signal": -57,
+                  "outputPower": {
+                    "conducted": 20,
+                    "eirp": 61
+                  },
+                  "idealSignal": -23,
+                  "signalDay": -59,
+                  "mcs": {
+                    "rxHistogram": [
+                      {
+                        "rate": 1,
+                        "idx": 0,
+                        "value": 0
+                      },
+                      {
+                        "rate": 2,
+                        "idx": 1,
+                        "value": 85
+                      },
+                      {
+                        "rate": 2,
+                        "idx": 2,
+                        "value": 45
+                      },
+                      {
+                        "rate": 2,
+                        "idx": 3,
+                        "value": 6
+                      },
+                      {
+                        "rate": 2,
+                        "idx": 4,
+                        "value": 3
+                      },
+                      {
+                        "rate": 2,
+                        "idx": 5,
+                        "value": 0
+                      },
+                      {
+                        "rate": 4,
+                        "idx": 6,
+                        "value": 3
+                      },
+                      {
+                        "rate": 4,
+                        "idx": 7,
+                        "value": 7
+                      },
+                      {
+                        "rate": 4,
+                        "idx": 8,
+                        "value": 7
+                      },
+                      {
+                        "rate": 4,
+                        "idx": 9,
+                        "value": 31830182
+                      },
+                      {
+                        "rate": 8,
+                        "idx": 10,
+                        "value": 6130
+                      },
+                      {
+                        "rate": 8,
+                        "idx": 11,
+                        "value": 0
+                      },
+                      {
+                        "rate": 8,
+                        "idx": 12,
+                        "value": 0
+                      }
+                    ]
+                  }
+                },
+                "active": true,
+                "antenna": {
+                  "type": "built_in",
+                  "gain": 41,
+                  "name": "WAVE-NANO-60G"
+                },
+                "serviceTime": 1162608,
+                "serviceUptime": 1162607,
+                "gpsSyncState": 2,
+                "linkState": "active",
+                "id": "main"
+              },
+              {
+                "gps": {
+                  "alt": 0.0,
+                  "fix": true,
+                  "lon": 0.0,
+                  "lat": 0.0,
+                  "lastSync": 0,
+                  "timeSyncEnabled": false,
+                  "sats": 11,
+                  "dop": 0.83,
+                  "dim": 3,
+                  "hgt": 0.0
+                },
+                "remoteId": "backup",
+                "serviceActiveTime": 141,
+                "dfs": {
+                  "enabled": false,
+                  "cacRemaining": 0,
+                  "cacDuration": 0
+                },
+                "connected": true,
+                "name": "5 GHz Backup",
+                "serviceDowntime": 0,
+                "active": false,
+                "antenna": {
+                  "type": "built_in",
+                  "gain": 19,
+                  "name": "WAVE-NANO-5G"
+                },
+                "serviceTime": 1162690,
+                "serviceUptime": 1162690,
+                "linkQuality": {
+                  "signal": -51,
+                  "outputPower": {
+                    "conducted": 11,
+                    "eirp": 30
+                  },
+                  "idealSignalPerChain": [
+                    -48,
+                    -48
+                  ],
+                  "signalPerChain": [
+                    -54,
+                    -54
+                  ],
+                  "signalHistogram": {
+                    "maxSignal": -45,
+                    "minSignal": -84,
+                    "period": 50,
+                    "histogram": [
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      1,
+                      4,
+                      8,
+                      11,
+                      11,
+                      13,
+                      21,
+                      25,
+                      23,
+                      78,
+                      634,
+                      11219,
+                      100568,
+                      380312,
+                      575826,
+                      82813,
+                      8512,
+                      276,
+                      21,
+                      8
+                    ]
+                  },
+                  "noiseFloor": -90,
+                  "idealSignal": -48,
+                  "signalDay": -51,
+                  "mcs": {
+                    "rxHistogram": [
+                      {
+                        "rate": 1,
+                        "idx": 0,
+                        "value": 0
+                      },
+                      {
+                        "rate": 2,
+                        "idx": 1,
+                        "value": 0
+                      },
+                      {
+                        "rate": 2,
+                        "idx": 2,
+                        "value": 2
+                      },
+                      {
+                        "rate": 4,
+                        "idx": 3,
+                        "value": 10
+                      },
+                      {
+                        "rate": 4,
+                        "idx": 4,
+                        "value": 7
+                      },
+                      {
+                        "rate": 6,
+                        "idx": 5,
+                        "value": 6
+                      },
+                      {
+                        "rate": 6,
+                        "idx": 6,
+                        "value": 6
+                      },
+                      {
+                        "rate": 6,
+                        "idx": 7,
+                        "value": 8
+                      },
+                      {
+                        "rate": 8,
+                        "idx": 8,
+                        "value": 3
+                      },
+                      {
+                        "rate": 8,
+                        "idx": 9,
+                        "value": 5
+                      },
+                      {
+                        "rate": 10,
+                        "idx": 10,
+                        "value": 94
+                      },
+                      {
+                        "rate": 10,
+                        "idx": 11,
+                        "value": 10271
+                      }
+                    ]
+                  }
+                },
+                "id": "backup",
+                "linkState": "connected"
+              }
+            ]
+          }
+        ],
+        "linkQuality": {
+          "capacity": {
+            "combinedIdeal": 2000000,
+            "combined": 1751750,
+            "dl": 1000000,
+            "ul": 1000000,
+            "ulIdeal": 1000000,
+            "dlIdeal": 1000000
+          },
+          "counters": {
+            "rxRate": 397930,
+            "txRate": 6699656
+          },
+          "linkScore": {
+            "ul": 50,
+            "dl2": 48,
+            "ul2": 48,
+            "dl": 50
+          }
+        },
+        "serviceTime": 1218899,
+        "serviceUptime": 1218395,
+        "carrierDrop": {
+          "dropped": false
+        },
+        "serviceDowntime": 0,
+        "radios": [
+          {
+            "serviceActiveTime": 1218137,
+            "waveAi": true,
+            "outputPower": {
+              "conducted": 20,
+              "eirp": 61
+            },
+            "frequency": {
+              "center": 64800
+            },
+            "serviceTime": 1218899,
+            "serviceDowntime": 0,
+            "channelWidth": {
+              "tx": 2160
+            },
+            "antenna": {
+              "type": "built_in",
+              "gain": 41,
+              "name": "WAVE-NANO-60G"
+            },
+            "channelUtilization": {
+              "common": {
+                "interference": 0
+              }
+            },
+            "serviceUptime": 1218287,
+            "linkState": "connected",
+            "id": "main",
+            "linkQuality": {
+              "capacity": {
+                "combinedIdeal": 2000000,
+                "combined": 1751750,
+                "dl": 1000000,
+                "ul": 1000000,
+                "ulIdeal": 1000000,
+                "dlIdeal": 1000000
+              }
+            }
+          },
+          {
+            "serviceActiveTime": 254,
+            "outputPower": {
+              "conducted": 11,
+              "eirp": 30
+            },
+            "dfs": {
+              "enabled": false,
+              "cacRemaining": 0,
+              "cacDuration": 0
+            },
+            "frequency": {
+              "control": 5755,
+              "center": 5765
+            },
+            "serviceTime": 1218883,
+            "serviceDowntime": 0,
+            "channelWidth": {
+              "tx": 40
+            },
+            "antenna": {
+              "type": "built_in",
+              "gain": 19,
+              "name": "WAVE-NANO-5G"
+            },
+            "channelUtilization": {
+              "ul": 0,
+              "common": {
+                "interference": 0
+              },
+              "dl": 0
+            },
+            "serviceUptime": 1218379,
+            "linkState": "connected",
+            "id": "backup",
+            "linkQuality": {
+              "capacity": {
+                "combinedIdeal": 401450,
+                "combined": 248885,
+                "dl": 401450,
+                "ul": 96320,
+                "ulIdeal": 401450,
+                "dlIdeal": 401450
+              }
+            }
+          }
+        ]
+      },
+      "device": {
+        "gps": {
+          "alt": 0.0,
+          "fix": true,
+          "lon": 0.0,
+          "lat": 0.0,
+          "lastSync": 0,
+          "timeSyncEnabled": false,
+          "sats": 11,
+          "dop": 0.79,
+          "dim": 3,
+          "hgt": 0.0
+        },
+        "ble": {
+          "status": "disabled"
+        },
+        "orientation": {
+          "tilt24": -1.83,
+          "tilt": -2,
+          "roll": -2.6,
+          "roll24": -2.73
+        },
+        "temperatures": [
+          {
+            "type": "cpu",
+            "value": 40,
+            "name": "cpu"
+          },
+          {
+            "type": "radio",
+            "value": 33,
+            "name": "main"
+          },
+          {
+            "type": "radio",
+            "value": 30,
+            "name": "backup"
+          }
+        ],
+        "uptime": 1218931,
+        "powerTime": 1218931,
+        "cpu": [
+          {
+            "usage": 7,
+            "identifier": "core 1"
+          },
+          {
+            "usage": 1,
+            "identifier": "core 2"
+          }
+        ],
+        "ntpClient": {
+          "timeSyncEnabled": true
+        },
+        "ram": {
+          "usage": 49,
+          "free": 214024192,
+          "total": 420794368
+        }
+      },
+      "timestamp": 1793622301087,
+      "interfaces": [
+        {
+          "status": {
+            "enabled": true,
+            "type": "wireless",
+            "mtu": 1500
+          },
+          "statistics": {
+            "rxErrors": 0,
+            "rxPackets": 33764234,
+            "rxBytes": 11199592820,
+            "txBytes": 1296043119788,
+            "txPPS": 657,
+            "rxPPS": 178,
+            "txRate": 6699657,
+            "errors": 0,
+            "rxRate": 352311,
+            "dropped": 0,
+            "txErrors": 0,
+            "txDropped": 0,
+            "rxDropped": 0,
+            "txPackets": 917424500
+          },
+          "id": "wlan0",
+          "name": "60 GHz"
+        },
+        {
+          "status": {
+            "enabled": true,
+            "type": "wireless",
+            "mtu": 1500
+          },
+          "statistics": {
+            "rxErrors": 0,
+            "rxPackets": 887302,
+            "rxBytes": 1133433481,
+            "txBytes": 926712363,
+            "txPPS": 0,
+            "rxPPS": 0,
+            "txRate": 0,
+            "errors": 109,
+            "rxRate": 0,
+            "dropped": 26320421,
+            "txErrors": 109,
+            "txDropped": 26313951,
+            "rxDropped": 6470,
+            "txPackets": 623516
+          },
+          "id": "ath0",
+          "name": "5 GHz Backup"
+        },
+        {
+          "status": {
+            "plugged": true,
+            "type": "ethernet",
+            "enabled": true,
+            "media": "GE",
+            "currentSpeed": "1000-full",
+            "mtu": 1500
+          },
+          "statistics": {
+            "rxErrors": 0,
+            "rxPackets": 916059631,
+            "rxBytes": 1280581373050,
+            "txBytes": 74013297942,
+            "txPPS": 178,
+            "rxPPS": 657,
+            "txRate": 358027,
+            "errors": 0,
+            "rxRate": 6628942,
+            "dropped": 1,
+            "txErrors": 0,
+            "txDropped": 0,
+            "rxDropped": 1,
+            "txPackets": 286526329
+          },
+          "id": "eth0",
+          "name": "Ethernet Port"
+        },
+        {
+          "status": {
+            "enabled": true,
+            "type": "bridge",
+            "mtu": 1500
+          },
+          "statistics": {
+            "rxErrors": 0,
+            "rxPackets": 4127865,
+            "rxBytes": 2500624286,
+            "txBytes": 3250939851,
+            "txPPS": 1,
+            "rxPPS": 2,
+            "txRate": 15680,
+            "errors": 0,
+            "rxRate": 15560,
+            "dropped": 0,
+            "txErrors": 0,
+            "txDropped": 0,
+            "rxDropped": 0,
+            "txPackets": 3429115
+          },
+          "id": "br0",
+          "name": "Data"
+        }
+      ]
+    }
+  ],
+  "configuration": {
+    "system": {
+      "hostname": "WaveNano-STA"
+    },
+    "network": {
+      "mode": "bridge"
+    },
+    "wireless": {
+      "country": "US",
+      "interfaces": [
+        {
+          "id": "main",
+          "apMode": false,
+          "ptpMode": true,
+          "ssid": "REDACTED"
+        },
+        {
+          "id": "backup",
+          "apMode": false,
+          "ptpMode": true,
+          "ssid": "REDACTED"
+        }
+      ]
+    }
+  },
+  "interfaces": [
+    {
+      "identification": {
+        "type": "wireless",
+        "mac": "00:00:5E:00:00:11",
+        "id": "ath0",
+        "name": "5 GHz Backup"
+      },
+      "status": {
+        "enabled": true,
+        "mtu": 1500
+      },
+      "addresses": []
+    },
+    {
+      "identification": {
+        "type": "ethernet",
+        "mac": "00:00:5E:00:00:13",
+        "id": "eth0",
+        "name": "Ethernet Port"
+      },
+      "status": {
+        "speed": "1000-full",
+        "enabled": true,
+        "plugged": true,
+        "currentSpeed": "1000-full",
+        "mtu": 1500
+      },
+      "addresses": []
+    },
+    {
+      "identification": {
+        "type": "wireless",
+        "mac": "00:00:5E:00:00:11",
+        "id": "wlan0",
+        "name": "60 GHz"
+      },
+      "status": {
+        "enabled": true,
+        "mtu": 1500
+      },
+      "addresses": []
+    },
+    {
+      "identification": {
+        "type": "bridge",
+        "mac": "00:00:5E:00:00:11",
+        "id": "br0",
+        "name": "Data"
+      },
+      "status": {
+        "enabled": true,
+        "mtu": 1500
+      },
+      "addresses": [
+        {
+          "type": "static",
+          "origin": null,
+          "version": "v4",
+          "cidr": "192.0.2.12/24"
+        },
+        {
+          "type": "dynamic",
+          "origin": "linkLocal",
+          "version": "v6",
+          "cidr": "2001:db8::d/64"
+        }
+      ]
+    }
+  ]
+}

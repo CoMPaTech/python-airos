@@ -120,10 +120,10 @@ FIXTURES = Path(__file__).parent.parent / "fixtures"
 API = "/api/v1.0"
 
 
-def _raw() -> dict[str, Any]:
-    """Raw Wave Nano state (AP, PTP) as returned by raw_status()."""
+def _raw(name: str = "wave_nano_ap-ptp") -> dict[str, Any]:
+    """Raw Wave Nano state as returned by raw_status() (default: AP, PTP)."""
     return json.loads(
-        (FIXTURES / "userdata" / "wave_nano_ap-ptp.json").read_text(encoding="utf-8")
+        (FIXTURES / "userdata" / f"{name}.json").read_text(encoding="utf-8")
     )
 
 
@@ -437,13 +437,39 @@ def test_normalize_statistics_as_dict() -> None:
     assert normalize_wave_status(raw)["wireless"]["active_band"] == "60ghz"
 
 
-def test_ha_fixture_up_to_date() -> None:
-    """The generated fixture matches the current parser output."""
-    expected = WaveData.from_dict(AirOSWave.derived_data(_raw())).to_dict()
+@pytest.mark.parametrize("name", ["wave_nano_ap-ptp", "wave_nano_sta-ptp"])
+def test_ha_fixture_up_to_date(name: str) -> None:
+    """The generated fixtures match the current parser output."""
+    expected = WaveData.from_dict(AirOSWave.derived_data(_raw(name))).to_dict()
     generated = json.loads(
-        (FIXTURES / "airos_wave_nano_ap-ptp.json").read_text(encoding="utf-8")
+        (FIXTURES / f"airos_{name}.json").read_text(encoding="utf-8")
     )
     assert generated == json.loads(json.dumps(expected))
+
+
+def test_station_end_of_link() -> None:
+    """The station end reports link capacity like the AP (no dl/ul swap).
+
+    Wave reports downlink as AP to station on both ends: the asymmetric
+    5 GHz backup has the same dl/ul on the AP and the station.
+    """
+    station = WaveData.from_dict(AirOSWave.derived_data(_raw("wave_nano_sta-ptp")))
+    ap = WaveData.from_dict(AirOSWave.derived_data(_raw()))
+
+    assert station.host.hostname == "WaveNano-STA"
+    assert station.derived.station is True
+    assert station.derived.role == DerivedWirelessRole.STATION
+    assert station.derived.mode == DerivedWirelessMode.PTP
+    assert station.wireless.active_band == GBEBand.GHZ_60
+    assert station.wireless.remote is not None
+    assert station.wireless.remote.hostname == "WaveNano-AP"
+
+    backup_sta, backup_ap = station.wireless.radio_5ghz, ap.wireless.radio_5ghz
+    assert (backup_sta.dl_capacity, backup_sta.ul_capacity) == (401450, 96320)
+    assert (backup_sta.dl_capacity, backup_sta.ul_capacity) == (
+        backup_ap.dl_capacity,
+        backup_ap.ul_capacity,
+    )
 
 
 # --- Unsupported actions ---
