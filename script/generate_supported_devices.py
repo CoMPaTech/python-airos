@@ -1,0 +1,219 @@
+"""Generate SUPPORTED_DEVICES.md from the model map and the test fixtures.
+
+Tested devices are the ones with a (non-mocked) fixture in fixtures/airos_*.json.
+Run by pre-commit, so the list stays in step with the fixtures and model map.
+"""
+
+from __future__ import annotations
+
+import ast
+import inspect
+import json
+from pathlib import Path
+import sys
+import textwrap
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+# Prepend so the checked-out code wins over an installed (older) airos package
+if str(PROJECT_ROOT) in sys.path:
+    sys.path.remove(str(PROJECT_ROOT))
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from airos.airos6 import AirOS6  # noqa: E402
+from airos.airos8 import AirOS8  # noqa: E402
+from airos.gigabeam import AirOSGigaBeam, is_gigabeam  # noqa: E402
+from airos.model_map import MANUAL_MODELS, SITE_MODELS  # noqa: E402
+from airos.wave import AirOSWave  # noqa: E402
+
+FIXTURE_DIR = PROJECT_ROOT / "fixtures"
+OUTPUT = PROJECT_ROOT / "SUPPORTED_DEVICES.md"
+
+# Device class per firmware family, see README "Supported API classes and calls"
+FAMILIES: dict[str, type] = {
+    "airOS 8": AirOS8,
+    "airOS 6": AirOS6,
+    "GigaBeam": AirOSGigaBeam,
+    "Wave": AirOSWave,
+}
+FAMILY_NOTES: dict[str, str] = {"Wave": "Point-to-point only"}
+
+# Column -> method, read from the code so the table can't drift
+CALLS: dict[str, str] = {
+    "Status": "status",
+    "Firmware update": "update_check",
+    "Reboot": "reboot",
+    "Station kick": "stakick",
+    "Provisioning mode": "provmode",
+    "Warnings": "warnings",
+}
+
+ROLES = {"access_point": "AP", "station": "station"}
+MODES = {"point_to_point": "PTP", "point_to_multipoint": "PtMP"}
+
+
+def _family(data: dict) -> str:
+    """Return the firmware family of a fixture."""
+    host = data.get("host") or {}
+    if host.get("family") == "wave":
+        return "Wave"
+    if is_gigabeam(host.get("devmodel")):
+        return "GigaBeam"
+    return f"airOS {(data.get('derived') or {}).get('fw_major')}"
+
+
+def _version(fwversion: str) -> str:
+    """Return the short version, e.g. v1.4.5 from v1.4.5.ebc7288c.240311.0735."""
+    parts = fwversion.removeprefix("v").split(".")
+    return "v" + ".".join(parts[:3])
+
+
+def tested_devices() -> dict[str, dict]:
+    """Collect tested devices from the fixtures, keyed by SKU."""
+    tested: dict[str, dict] = {}
+    for path in sorted(FIXTURE_DIR.glob("airos_*.json")):
+        if "mocked" in path.name:
+            continue
+        data = json.loads(path.read_text(encoding="utf-8"))
+        host = data.get("host") or {}
+        derived = data.get("derived") or {}
+        sku = derived.get("sku")
+        if not sku or sku in ("UNKNOWN", "AMBIGUOUS"):
+            continue
+        entry = tested.setdefault(
+            sku,
+            {
+                "devmodel": str(host.get("devmodel", "")).strip(),
+                "family": _family(data),
+                "firmware": set(),
+                "setups": set(),
+            },
+        )
+        entry["firmware"].add(_version(str(host.get("fwversion", ""))))
+        role = ROLES.get(str(derived.get("role")), str(derived.get("role")))
+        mode = MODES.get(str(derived.get("mode")), str(derived.get("mode")))
+        entry["setups"].add(f"{role} {mode}")
+    return tested
+
+
+def _raises_not_supported(node: ast.stmt) -> bool:
+    """Return True for a `raise AirOSNotSupportedError(...)` statement."""
+    if not isinstance(node, ast.Raise) or node.exc is None:
+        return False
+    exc = node.exc.func if isinstance(node.exc, ast.Call) else node.exc
+    return isinstance(exc, ast.Name) and exc.id == "AirOSNotSupportedError"
+
+
+def support(cls: type, method: str) -> str:
+    """Return ✅, opt-in or — for a call on a device class.
+
+    A method whose body only raises AirOSNotSupportedError is not supported,
+    one that starts with a guarded raise is opt-in.
+    """
+    source = textwrap.dedent(inspect.getsource(getattr(cls, method)))
+    function = ast.parse(source).body[0]
+    assert isinstance(function, ast.AsyncFunctionDef | ast.FunctionDef)
+    body = [
+        node
+        for node in function.body
+        if not (isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant))
+    ]
+    if len(body) == 1 and _raises_not_supported(body[0]):
+        return "—"
+    first = body[0] if body else None
+    if isinstance(first, ast.If) and any(_raises_not_supported(n) for n in first.body):
+        return "opt-in"
+    return "✅"
+
+
+def _version_key(version: str) -> tuple[int, ...]:
+    return tuple(int(p) if p.isdigit() else 0 for p in version[1:].split("."))
+
+
+def render() -> str:
+    """Render the markdown document."""
+    tested = tested_devices()
+    products: dict[str, str] = {}
+    for name, sku in SITE_MODELS.items():
+        products.setdefault(sku, name)
+    for sku, entry in tested.items():
+        products.setdefault(sku, entry["devmodel"])
+    aliases: dict[str, list[str]] = {}
+    for name, sku in MANUAL_MODELS.items():
+        if sku not in products:
+            products[sku] = name
+        elif products[sku] != name:
+            aliases.setdefault(sku, []).append(name)
+
+    lines = [
+        "# Supported devices",
+        "",
+        "<!-- Generated by script/generate_supported_devices.py, do not edit by hand. -->",
+        "",
+        (
+            "Tested devices have data from a real device in `fixtures/`, which is "
+            "parsed through the library's data models on every change. Other models "
+            "that run the same firmware are expected to work, but have not been "
+            "verified. Have a device that works (or doesn't)? Please open an issue "
+            "or a PR with its data."
+        ),
+        "",
+        "## Firmware families",
+        "",
+        "| Firmware | Class | " + " | ".join(CALLS) + " | Notes |",
+        "| --- | --- | " + " | ".join("---" for _ in CALLS) + " | --- |",
+        *(
+            f"| {family} | `{cls.__name__}` | "
+            + " | ".join(support(cls, method) for method in CALLS.values())
+            + f" | {FAMILY_NOTES.get(family, '')} |"
+            for family, cls in FAMILIES.items()
+        ),
+        "",
+        "## Tested devices",
+        "",
+        "| Product | SKU | Firmware | Versions tested | Setups tested |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for sku in sorted(tested, key=lambda s: products[s].casefold()):
+        entry = tested[sku]
+        versions = ", ".join(sorted(entry["firmware"], key=_version_key))
+        setups = ", ".join(sorted(entry["setups"]))
+        lines.append(
+            f"| {products[sku]} | {sku} | {entry['family']} | {versions} | {setups} |"
+        )
+
+    lines += [
+        "",
+        "## All known models",
+        "",
+        (
+            "Models the library recognizes (to report the SKU), from the "
+            "[Ubiquiti store](https://store.ui.com/us/en/category/wireless) plus names "
+            "devices report themselves."
+        ),
+        "",
+        "| Product | SKU | Tested |",
+        "| --- | --- | --- |",
+    ]
+    for sku, name in sorted(products.items(), key=lambda i: i[1].casefold()):
+        product = name
+        if sku in aliases:
+            product += " (also reported as " + ", ".join(aliases[sku]) + ")"
+        lines.append(f"| {product} | {sku} | {'✅' if sku in tested else ''} |")
+
+    return "\n".join(lines) + "\n"
+
+
+def main() -> int:
+    """Write SUPPORTED_DEVICES.md, return 1 when it changed (fails pre-commit)."""
+    content = render()
+    current = OUTPUT.read_text(encoding="utf-8") if OUTPUT.exists() else ""
+    if content == current:
+        return 0
+    OUTPUT.write_text(content, encoding="utf-8")
+    print(f"Updated {OUTPUT.name}")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

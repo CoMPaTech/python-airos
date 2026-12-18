@@ -44,6 +44,8 @@ More details on the integration can be found on the [Ubiquiti UISP airOS](https:
 - Device Control: Provides methods to perform actions, such as reconnecting/kicking a connected wireless station and rebooting the device itself.
 - Discovery of airOS devices on your local network (by listening to announcements these devices broadcast).
 
+See [SUPPORTED_DEVICES.md](SUPPORTED_DEVICES.md) for the supported firmware families and the devices we test against.
+
 ## Installation
 
 You can install python-airos from PyPI using pip:
