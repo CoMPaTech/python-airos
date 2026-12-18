@@ -91,6 +91,13 @@ repos:
         # Run when Python changes (to refresh against code changes) and when userdata JSON changes
         files: ^(airos|tests|script)/.+\.py$|^fixtures/userdata/.+\.json$
         pass_filenames: false
+      - id: supported-devices
+        name: "Generate SUPPORTED_DEVICES.md"
+        entry: script/run-in-env.sh python script/generate_supported_devices.py
+        language: script
+        pass_filenames: false
+        # After parsetest, so freshly generated fixtures are included
+        files: ^airos/.+\.py$|^script/generate_supported_devices\.py$|^fixtures/airos_.+\.json$|^SUPPORTED_DEVICES\.md$
       - id: pytest
         name: "Testing using pytest"
         entry: script/run-in-env.sh pytest --log-level info tests/ --cov='airos/'

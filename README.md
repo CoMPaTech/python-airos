@@ -1,14 +1,14 @@
 <div align="center">
 <img src="https://github.com/home-assistant/brands/blob/master/core_brands/ubiquiti/icon.png?raw=true" alt="Ubiquiti airOS Logo" width="150" />
 <h1>python-airos</h1>
-<p>An asynchronous Python module to interact with Ubiquiti airOS devices, emulating a web browser client.</p>
+<p>An asynchronous Python module to interact with Ubiquiti airOS, GigaBeam and Wave devices, emulating a web browser client.</p>
 </div>
 
 <div align="center">
 
 </div>
 
-[![Maintenance](https://img.shields.io/badge/Maintained%3F-yes-green.svg)](https://github.com/python-airos)
+[![Maintenance](https://img.shields.io/badge/Maintained%3F-yes-green.svg)](https://github.com/compatech/python-airos)
 [![CodeRabbit.ai is Awesome](https://img.shields.io/badge/AI-orange?label=CodeRabbit&color=orange&link=https%3A%2F%2Fcoderabbit.ai)](https://coderabbit.ai)
 [![renovate maintained](https://img.shields.io/badge/maintained%20with-renovate-blue?logo=renovatebot)](https://github.com/compatech/python-airos/issues/8)
 
@@ -16,7 +16,7 @@
 [![Latest release](https://github.com/compatech/python-airos/workflows/Latest%20release/badge.svg)](https://github.com/compatech/python-airos/actions)
 [![Newest commit](https://github.com/compatech/python-airos/workflows/Latest%20commit/badge.svg)](https://github.com/compatech/python-airos/actions)
 
-[![CodeFactor](https://www.codefactor.io/repository/github/compatech/python-airos/badge)](https://www.codefactor.io/repository/github/plugwise/python-airos)
+[![CodeFactor](https://www.codefactor.io/repository/github/compatech/python-airos/badge)](https://www.codefactor.io/repository/github/compatech/python-airos)
 [![codecov](https://codecov.io/gh/compatech/python-airos/graph/badge.svg?token=WI5K2IZWNS)](https://codecov.io/gh/compatech/python-airos)
 
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=CoMPaTech_python-airos&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=CoMPaTech_python-airos)
@@ -25,9 +25,9 @@
 
 # Overview
 
-`python-airos` or [`airos`](https://pypi.org/projects/airos) from pypi is an asynchronous Python library designed to programmatically interact with Ubiquiti airOS devices. It mimics a web browser client to fetch device status, configuration, and perform actions like kicking connected stations.
+`python-airos` or [`airos`](https://pypi.org/projects/airos) from pypi is an asynchronous Python library designed to programmatically interact with Ubiquiti airOS devices (firmware 6 and 8), airMAX GigaBeam and Wave devices. It mimics a web browser client to fetch device status, configuration, and perform actions like kicking connected stations.
 
-This library is a key component for a potential future core integration with [Home Assistant](https://www.home-assistant.io), with the initial pull request for core integration targeted for the 2025.8 release.
+This library powers the [Home Assistant](https://www.home-assistant.io) core integration for these devices.
 
 More details on the integration can be found on the [Ubiquiti UISP airOS](https://www.home-assistant.io/integrations/airos/) page. To add airOS directly feel free to use the button below:
 
@@ -38,11 +38,13 @@ More details on the integration can be found on the [Ubiquiti UISP airOS](https:
 - Asynchronous Operations: Built with `asyncio` and `aiohttp` for non-blocking I/O, which is perfect for integrations and background tasks.
 - Client Emulation: Authenticates and interacts with airOS devices by emulating a client browser, ensuring a high degree of compatibility.
 - Data Retrieval: Fetches comprehensive device status information, including:
-- Wireless mode and signal strength.
-- Connected stations and their statistics.
-- System information and uptime.
+  - Wireless mode and signal strength.
+  - Connected stations and their statistics.
+  - System information and uptime.
 - Device Control: Provides methods to perform actions, such as reconnecting/kicking a connected wireless station and rebooting the device itself.
 - Discovery of airOS devices on your local network (by listening to announcements these devices broadcast).
+
+See [SUPPORTED_DEVICES.md](SUPPORTED_DEVICES.md) for the supported firmware families, which calls each supports, and the devices we test against.
 
 ## Installation
 
@@ -99,8 +101,8 @@ async def main():
 
     try:
         # Step 1: Login to the device.
-        login_result = await airos_device.login()
-        print(f"Login successful: {login_result}")
+        await airos_device.login()
+        print("Login successful")
 
         # Step 2: Fetch the device status.
         status_data = await airos_device.status()
@@ -120,7 +122,7 @@ async def main():
 
         # Step 3: Perform an action, e.g., kick a station.
         # Replace '01:23:45:67:89:AB' with the MAC address of a station to kick.
-        # kick_result = await device.stakick("01:23:45:67:89:AB")
+        # kick_result = await airos_device.stakick("01:23:45:67:89:AB")
         # print(f"\nKick station result: {kick_result}")
 
     except Exception as e:
@@ -136,13 +138,15 @@ if __name__ == "__main__":
 
 ## Supported API classes and calls
 
-Note: For firmware 6 we only support the login and status calls currently.
+Which calls each class supports is listed in [SUPPORTED_DEVICES.md](SUPPORTED_DEVICES.md#firmware-families); calls that are not supported raise `AirOSNotSupportedError`.
+
+Note: GigaBeam devices run their own firmware line (v1.x, not airOS 6 or 8). `async_get_firmware_data` returns their `devmodel`, use `is_gigabeam()` to select `AirOSGigaBeam`.
 
 Note: Wave devices (e.g. Wave Nano, 60 GHz with 5 GHz backup) run Wave firmware, not airOS. `AirOSWave` supports login and status (point-to-point links), plus an opt-in firmware update check; other calls raise `AirOSNotSupportedError`. `async_get_firmware_data` reports them with `family == "wave"` (airOS devices report `"airos"`), always choose the class on `family` before `fw_major`.
 
 ### Classes
 
-- `airos.data` (directly) as well as `airos.airos8` (indirectly) provides `AirOSData`, a [mashumaro](https://pypi.org/project/mashumaro/) based dataclass
+- `airos.data` provides the [mashumaro](https://pypi.org/project/mashumaro/) based dataclasses returned by `status()`: `AirOS8Data`, `AirOS6Data`, `GigaBeamData` and `WaveData`
 - `airos.discovery` provides `AirOSDiscoveryProtocol` for the actual discovery, we recommend to use the `async_discover_devices` function for consumption as described below
 
 ### Calls
@@ -162,6 +166,11 @@ Note: Wave devices (e.g. Wave Nano, 60 GHz with 5 GHz backup) run Wave firmware,
   - `download()`: Starts downloading (not installing) new firmware.
   - `progress()`: Fetches the firmware download (not install!) progress.
   - `install()`: Installs the new firmware.
+
+- `airos.airos6`: `AirOS6` and `airos.gigabeam`: `AirOSGigaBeam` initialize like `airos.airos8`
+
+  - `login()`, `status()` and `reboot()` as above, `status()` returning `AirOS6Data` or `GigaBeamData`.
+  - `AirOSGigaBeam.status()` reports both radios (`wireless.radio_60ghz` / `radio_5ghz`) and the `active_band`.
 
 - `airos.wave`: `AirOSWave` initializes like `airos.airos8`, plus the keyword-only `online_update_check` (default `False`)
 
@@ -223,3 +232,5 @@ Will respond with something like:
 ## Contributing
 
 We welcome contributions as well as additional codeowners to python-airos.
+
+Data from your device helps the most: see [CONTRIBUTE.md](CONTRIBUTE.md) for how to share it safely. Everyone who did is credited in [SUPPORTED_DEVICES.md](SUPPORTED_DEVICES.md#tested-devices).

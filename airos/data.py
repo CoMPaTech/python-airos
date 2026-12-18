@@ -640,7 +640,7 @@ class Wireless6(AirOSDataClass):
         _check_and_log_unknown_enum_value(
             d, "ieeemode", IeeeMode, "Wireless", "ieeemode"
         )
-        match = re.search(r"(\d+)\s*dBi", d["antenna"])
+        match = re.search(r"(\d++)\s*+dBi", d["antenna"])
         d["antenna_gain"] = int(match.group(1)) if match else None
 
         return d
