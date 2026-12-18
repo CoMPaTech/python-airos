@@ -169,7 +169,7 @@ Note: Wave devices (e.g. Wave Nano, 60 GHz with 5 GHz backup) run Wave firmware,
 
 - `airos.airos6`: `AirOS6` and `airos.gigabeam`: `AirOSGigaBeam` initialize like `airos.airos8`
 
-  - `login()` and `status()` as above, returning `AirOS6Data` or `GigaBeamData`. `reboot()` is not blocked on these, but has not been verified on a device.
+  - `login()`, `status()` and `reboot()` as above, `status()` returning `AirOS6Data` or `GigaBeamData`.
   - `AirOSGigaBeam.status()` reports both radios (`wireless.radio_60ghz` / `radio_5ghz`) and the `active_band`.
 
 - `airos.wave`: `AirOSWave` initializes like `airos.airos8`, plus the keyword-only `online_update_check` (default `False`)
