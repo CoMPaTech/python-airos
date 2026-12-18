@@ -30,7 +30,7 @@ Async Python library (`airos` on PyPI) for Ubiquiti airOS, airMAX GigaBeam and W
   - A fallback shows as `active_band == GBEBand.GHZ_5` with `radio_60ghz.linked` false. The backup's own values stay in `radio_5ghz`.
   - Report both radios whatever the active band, so HA can show the 60 GHz link going down and the backup carrying traffic.
   - Known gap: `AirOSWave` fills `polling` from the device's link-level capacity, which matches the 60 GHz radio in the captured data. There is no capture of a Wave in fallback yet, so check this against the rule above when one turns up.
-- **Unsupported calls:** a method whose body (after the docstring) is only `raise AirOSNotSupportedError(...)` counts as not supported. A guarded raise at the top of the body counts as opt-in. `script/generate_supported_devices.py` reads this from the code, so keep that shape.
+- **Unsupported calls:** a method whose body (after the docstring) is only `raise AirOSNotSupportedError(...)` counts as not supported. A guarded raise at the top of the body counts as opt-in. Calls that are allowed but not yet confirmed on a real device of that family go in `UNVERIFIED` in that script and show as "unverified". `script/generate_supported_devices.py` reads this from the code, so keep that shape.
 - **No outbound internet by default:** the library never contacts a third party (e.g. Ubiquiti's firmware server) unless the caller opts in explicitly.
   - Prefer what the device reports itself.
   - Unauthenticated detection probes use a short `aiohttp.ClientTimeout`.

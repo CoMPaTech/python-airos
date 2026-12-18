@@ -38,6 +38,13 @@ FAMILIES: dict[str, type] = {
 }
 FAMILY_NOTES: dict[str, str] = {"Wave": "Point-to-point only"}
 
+# Calls the code allows (inherited from AirOS) but nobody has verified on a
+# device of that family yet. Remove an entry once it has been confirmed.
+UNVERIFIED: set[tuple[str, str]] = {
+    ("airOS 6", "reboot"),
+    ("GigaBeam", "reboot"),
+}
+
 # Column -> method, read from the code so the table can't drift
 CALLS: dict[str, str] = {
     "Status": "status",
@@ -155,6 +162,14 @@ def _contributor(handle: str, ref: int | None) -> str:
     return text
 
 
+def _cell(family: str, cls: type, method: str) -> str:
+    """Return the table cell for one call, marking unverified ones."""
+    state = support(cls, method)
+    if state == "✅" and (family, method) in UNVERIFIED:
+        return "unverified"
+    return state
+
+
 def _version_key(version: str) -> tuple[int, ...]:
     return tuple(int(p) if p.isdigit() else 0 for p in version[1:].split("."))
 
@@ -193,7 +208,7 @@ def render() -> str:
         "| --- | --- | " + " | ".join("---" for _ in CALLS) + " | --- |",
         *(
             f"| {family} | `{cls.__name__}` | "
-            + " | ".join(support(cls, method) for method in CALLS.values())
+            + " | ".join(_cell(family, cls, method) for method in CALLS.values())
             + f" | {FAMILY_NOTES.get(family, '')} |"
             for family, cls in FAMILIES.items()
         ),

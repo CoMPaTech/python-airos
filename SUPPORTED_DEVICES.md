@@ -9,8 +9,8 @@ Tested devices have data from a real device in `fixtures/`, which is parsed thro
 | Firmware | Class | Status | Firmware update | Reboot | Station kick | Provisioning mode | Warnings | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | airOS 8 | `AirOS8` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |  |
-| airOS 6 | `AirOS6` | ✅ | — | ✅ | — | — | — |  |
-| GigaBeam | `AirOSGigaBeam` | ✅ | — | ✅ | — | — | — |  |
+| airOS 6 | `AirOS6` | ✅ | — | unverified | — | — | — |  |
+| GigaBeam | `AirOSGigaBeam` | ✅ | — | unverified | — | — | — |  |
 | Wave | `AirOSWave` | ✅ | opt-in | — | — | — | — | Point-to-point only |
 
 ## Tested devices

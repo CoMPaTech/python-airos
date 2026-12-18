@@ -22,7 +22,9 @@ class AirOSGigaBeam(AirOS[GigaBeamData]):
     """GigaBeam connection class.
 
     GigaBeam runs its own firmware line (v1.x) with a status.cgi layout close
-    to airOS 8. Actions not yet verified on a GigaBeam are not supported.
+    to airOS 8. Actions not yet verified on a GigaBeam raise
+    AirOSNotSupportedError, except reboot(): it is inherited from AirOS and
+    left available, but has not been verified on a device yet.
     """
 
     def __init__(
