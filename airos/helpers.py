@@ -75,7 +75,12 @@ async def async_get_firmware_data(
         return await _async_get_wave_firmware_data(
             host, username, password, session, use_ssl
         )
-    _LOGGER.debug("Detecting %s as airOS, identification: %s", host, identification)
+    _LOGGER.debug(
+        "Detecting %s as airOS (family %s, model %s)",
+        host,
+        identification.get("family") if identification else None,
+        identification.get("model") if identification else None,
+    )
 
     detect_device: AirOS8 = AirOS8(host, username, password, session, use_ssl)
 

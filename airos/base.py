@@ -43,6 +43,8 @@ _LOGGER = logging.getLogger(__name__)
 PUBLIC_DEVICE_PATH = "/api/v1.0/public/device"
 # Kept short, the identification runs during setup flows
 IDENTIFY_TIMEOUT = 10
+# The answer is a few hundred bytes, never read more than this before login
+IDENTIFY_MAX_BYTES = 64 * 1024
 
 AirOSDataModel = TypeVar("AirOSDataModel", bound=AirOSDataBaseClass)
 
@@ -667,8 +669,9 @@ async def async_get_identification(
     """Return the unauthenticated device identification, if the device has one.
 
     Returns None when the device does not answer with one (older firmware such
-    as airOS 6, an HTML page, a redirect, a TLS problem or a timeout). Raises
-    AirOSDeviceConnectionError when the host cannot be reached at all.
+    as airOS 6, an HTML page, a redirect, an oversized answer, a TLS problem or
+    a timeout). Raises AirOSDeviceConnectionError when the connection is
+    refused or the host cannot be resolved.
     """
     url = f"{_build_base_url(host, use_ssl)}{PUBLIC_DEVICE_PATH}"
     try:
@@ -683,7 +686,13 @@ async def async_get_identification(
                     "No device identification at %s: %s", url, response.status
                 )
                 return None
-            data = json.loads(await response.text())
+            body = b""
+            async for chunk in response.content.iter_chunked(8192):
+                body += chunk
+                if len(body) > IDENTIFY_MAX_BYTES:
+                    _LOGGER.debug("Device identification at %s is too large", url)
+                    return None
+        data = json.loads(body)
     except aiohttp.ClientSSLError as err:
         # Legacy airOS TLS is handled by the airOS login
         _LOGGER.debug("No device identification at %s: %s", url, err)

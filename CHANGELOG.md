@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- `async_get_identification(host, session)` in `airos.base` returns the device's unauthenticated identification (`/api/v1.0/public/device`: `family`, `model`, `product`, ...) or `None`. Wave reports family `wave`, airOS 8 reports `airmax-ac` (seen on a NanoStation 5AC loco). A host that cannot be reached raises `AirOSDeviceConnectionError` right away
+- `async_get_identification(host, session)` in `airos.base` returns the device's unauthenticated identification (`/api/v1.0/public/device`: `family`, `model`, `product`, ...) or `None`. Wave reports family `wave`, airOS 8 reports `airmax-ac` (seen on a NanoStation 5AC loco). A host that refuses the connection or cannot be resolved raises `AirOSDeviceConnectionError` right away; a timeout returns `None` after `IDENTIFY_TIMEOUT` (the airOS login is then tried). Reads at most `IDENTIFY_MAX_BYTES` (64 KiB) of the answer
 - `get_device_class(device_data)` in `airos.helpers` returns the client class (`AirOS6`, `AirOS8`, `AirOSGigaBeam` or `AirOSWave`) for the data `async_get_firmware_data` returns, so callers no longer combine `family`, `is_gigabeam()` and `fw_major` themselves
 
 ### Changed

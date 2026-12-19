@@ -610,6 +610,7 @@ async def test_get_identification(
         reply(body="<html>airOS</html>"),
         reply(payload={"isFactoryDefault": False}),
         reply(payload=["not", "a", "dict"]),
+        reply(payload={"identification": {"family": "airmax-ac", "pad": "x" * 70000}}),
     ],
 )
 @pytest.mark.asyncio
