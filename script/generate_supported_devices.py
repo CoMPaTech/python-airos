@@ -1,6 +1,7 @@
 """Generate SUPPORTED_DEVICES.md from the model map and the test fixtures.
 
-Tested devices are the ones with a (non-mocked) fixture in fixtures/airos_*.json.
+Tested devices are the ones with a (non-mocked) fixture in fixtures/airos_*.json,
+reported devices are confirmed by users without data (see REPORTED).
 Run by pre-commit, so the list stays in step with the fixtures and model map.
 """
 
@@ -38,6 +39,10 @@ FAMILIES: dict[str, type] = {
 }
 FAMILY_NOTES: dict[str, str] = {"Wave": "Point-to-point only"}
 
+# Families the library supports but the Home Assistant core integration doesn't
+# use yet. Drop a family from here once HA supports it.
+NOT_IN_HA: set[str] = {"Wave"}
+
 # Column -> method, read from the code so the table can't drift
 CALLS: dict[str, str] = {
     "Status": "status",
@@ -63,6 +68,14 @@ CONTRIBUTORS: dict[str, tuple[str, int | None]] = {
     "nanobeam5ac_sta_ptmp_40mhz": ("PlayFaster", None),
     "wave_nano_ap-ptp": ("ryanalden", 299),
     "wave_nano_sta-ptp": ("ryanalden", 299),
+}
+
+# Models users confirmed working without sharing device data, so no fixture
+# backs them: SKU -> (firmware family, who reported it). Once a fixture exists
+# for a SKU it moves to the tested devices; drop it from here then.
+REPORTED: dict[str, tuple[str, str]] = {
+    "PBE-5AC-620": ("airOS 8", "Home Assistant users"),
+    "PBE-5AC-Gen2": ("airOS 8", "Home Assistant users"),
 }
 
 ROLES = {"access_point": "AP", "station": "station"}
@@ -155,6 +168,13 @@ def _contributor(handle: str, ref: int | None) -> str:
     return text
 
 
+def _family_cell(family: str) -> str:
+    """Render a firmware family, marking the ones Home Assistant doesn't support."""
+    if family in NOT_IN_HA:
+        return f"{family} (not in Home Assistant yet)"
+    return family
+
+
 def _version_key(version: str) -> tuple[int, ...]:
     return tuple(int(p) if p.isdigit() else 0 for p in version[1:].split("."))
 
@@ -183,17 +203,26 @@ def render() -> str:
             "Tested devices have data from a real device in `fixtures/`, which is "
             "parsed through the library's data models on every change. Other models "
             "that run the same firmware are expected to work, but have not been "
-            "verified. Have a device that works (or doesn't)? Please open an issue "
-            "or a PR with its data."
+            "verified. Reported devices were confirmed working by users, without "
+            "sharing their data. Have a device that works (or doesn't)? Please open "
+            "an issue or a PR with its data."
+        ),
+        "",
+        (
+            "The **Home Assistant** column shows whether the "
+            "[Home Assistant integration](https://www.home-assistant.io/integrations/airos/) "
+            "supports a firmware family yet. Devices of a family it doesn't support "
+            "are marked as such in the device lists below."
         ),
         "",
         "## Firmware families",
         "",
-        "| Firmware | Class | " + " | ".join(CALLS) + " | Notes |",
-        "| --- | --- | " + " | ".join("---" for _ in CALLS) + " | --- |",
+        "| Firmware | Class | " + " | ".join(CALLS) + " | Home Assistant | Notes |",
+        "| --- | --- | " + " | ".join("---" for _ in CALLS) + " | --- | --- |",
         *(
             f"| {family} | `{cls.__name__}` | "
             + " | ".join(support(cls, method) for method in CALLS.values())
+            + f" | {'not yet' if family in NOT_IN_HA else '✅'}"
             + f" | {FAMILY_NOTES.get(family, '')} |"
             for family, cls in FAMILIES.items()
         ),
@@ -212,8 +241,30 @@ def render() -> str:
             for c in sorted(entry["contributors"], key=lambda c: c[0].casefold())
         )
         lines.append(
-            f"| {products[sku]} | {sku} | {entry['family']} | {versions} | {setups} | {contributors} |"
+            f"| {products[sku]} | {sku} | {_family_cell(entry['family'])} | {versions} | {setups} | {contributors} |"
         )
+
+    reported = {sku: info for sku, info in REPORTED.items() if sku not in tested}
+    if unknown := sorted(set(reported) - set(products)):
+        raise SystemExit(f"REPORTED has SKUs missing from the model map: {unknown}")
+    if unknown := sorted({fam for fam, _ in reported.values()} - set(FAMILIES)):
+        raise SystemExit(f"REPORTED has unknown firmware families: {unknown}")
+    lines += [
+        "",
+        "## Reported devices",
+        "",
+        (
+            "Confirmed working by users, but there is no data from these devices in "
+            "`fixtures/`, so they are not checked on every change. Sharing their data "
+            "moves them to the tested devices."
+        ),
+        "",
+        "| Product | SKU | Firmware | Reported by |",
+        "| --- | --- | --- | --- |",
+    ]
+    for sku in sorted(reported, key=lambda s: products[s].casefold()):
+        family, source = reported[sku]
+        lines.append(f"| {products[sku]} | {sku} | {_family_cell(family)} | {source} |")
 
     lines += [
         "",
@@ -225,14 +276,24 @@ def render() -> str:
             "devices report themselves."
         ),
         "",
-        "| Product | SKU | Tested |",
+        "| Product | SKU | Status |",
         "| --- | --- | --- |",
     ]
     for sku, name in sorted(products.items(), key=lambda i: i[1].casefold()):
         product = name
         if sku in aliases:
             product += " (also reported as " + ", ".join(aliases[sku]) + ")"
-        lines.append(f"| {product} | {sku} | {'✅' if sku in tested else ''} |")
+        if sku in tested:
+            status = "Tested"
+            family = tested[sku]["family"]
+        elif sku in reported:
+            status = "Reported"
+            family = reported[sku][0]
+        else:
+            status = family = ""
+        if family in NOT_IN_HA:
+            status += ", not in Home Assistant yet"
+        lines.append(f"| {product} | {sku} | {status} |")
 
     return "\n".join(lines) + "\n"
 
