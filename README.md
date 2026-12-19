@@ -61,11 +61,8 @@ Here is a more detailed example of how to use the library to connect, fetch stat
 ```Python
 import aiohttp
 import asyncio
-from airos.airos6 import AirOS6, AirOS6Data
-from airos.airos8 import AirOS8, AirOS8Data
-from airos.gigabeam import AirOSGigaBeam, GigaBeamData, is_gigabeam
-from airos.helpers import DetectDeviceData, async_get_firmware_data
-from airos.wave import AirOSWave, WaveData
+from airos.airos8 import AirOS8Data
+from airos.helpers import DetectDeviceData, async_get_firmware_data, get_device_class
 
 
 async def main():
@@ -83,21 +80,10 @@ async def main():
         "session": session,
     }
 
+    # Detect the device and pick the matching class (AirOS6, AirOS8,
+    # AirOSGigaBeam or AirOSWave)
     device_data: DetectDeviceData = await async_get_firmware_data(**conn_data)
-    airos_class: type[AirOS8 | AirOS6 | AirOSGigaBeam | AirOSWave] = AirOS8
-    AirOSDataDetect = AirOS8Data | AirOS6Data | GigaBeamData | WaveData
-
-    # GigaBeam runs its own firmware line (v1.x), detect it by model first
-    if is_gigabeam(device_data["devmodel"]):
-        airos_class = AirOSGigaBeam
-    elif device_data["family"] == "wave":
-        # Wave devices (e.g. Wave Nano) are not airOS, see AirOSWave below
-        airos_class = AirOSWave
-    elif device_data["fw_major"] == 6:
-        airos_class = AirOS6
-
-    # Initialize the AirOS device object.
-    airos_device = airos_class(**conn_data)
+    airos_device = get_device_class(device_data)(**conn_data)
 
     try:
         # Step 1: Login to the device.
@@ -140,9 +126,11 @@ if __name__ == "__main__":
 
 Which calls each class supports is listed in [SUPPORTED_DEVICES.md](SUPPORTED_DEVICES.md#firmware-families); calls that are not supported raise `AirOSNotSupportedError`.
 
-Note: GigaBeam devices run their own firmware line (v1.x, not airOS 6 or 8). `async_get_firmware_data` returns their `devmodel`, use `is_gigabeam()` to select `AirOSGigaBeam`.
+Note: `async_get_firmware_data` first reads the device's public identification (`async_get_identification`, `/api/v1.0/public/device`, no login). Wave devices report family `wave` there and use the Wave login; all other devices use the airOS login, which falls back to airOS 6. `get_device_class(device_data)` then returns the class to use.
 
-Note: Wave devices (e.g. Wave Nano, 60 GHz with 5 GHz backup) run Wave firmware, not airOS. `AirOSWave` supports login and status (point-to-point links), plus an opt-in firmware update check; other calls raise `AirOSNotSupportedError`. `async_get_firmware_data` reports them with `family == "wave"` (airOS devices report `"airos"`), always choose the class on `family` before `fw_major`.
+Note: GigaBeam devices run their own firmware line (v1.x, not airOS 6 or 8). `get_device_class` recognises them by `devmodel` (`is_gigabeam()`).
+
+Note: Wave devices (e.g. Wave Nano, 60 GHz with 5 GHz backup) run Wave firmware, not airOS. `AirOSWave` supports login and status (point-to-point links), plus an opt-in firmware update check; other calls raise `AirOSNotSupportedError`. `async_get_firmware_data` reports them with `family == "wave"` (airOS devices report `"airos"`).
 
 ### Classes
 
@@ -177,7 +165,6 @@ Note: Wave devices (e.g. Wave Nano, 60 GHz with 5 GHz backup) run Wave firmware,
   - `login()`: Authenticates with the device (`/api/v1.0/user/login`, session token in the `x-auth-token` header).
   - `status()`: Returns `WaveData`: `host`, `wireless` (the GigaBeam layout: `radio_60ghz` / `radio_5ghz`, `active_band`, `polling` link capacity, distance, availability, plus Wave-only values such as MCS, link score and the `remote` peer), `interfaces`, `gps` and the same `derived` block as airOS.
   - `raw_status()`: The combined raw `/device`, `/statistics` and `/interfaces` responses, plus only the configuration fields the model uses (hostname, network mode, country, and id / AP / PTP mode / SSID per wireless interface).
-  - `async_is_wave(host, session, use_ssl)`: Returns `True` when the host answers the unauthenticated Wave device endpoint.
   - `update_check()`: Off by default (raises `AirOSNotSupportedError`); with `online_update_check=True` it asks the device to fetch Ubiquiti's firmware list (`fw-update.ubnt.com`) through its HTTPS proxy (`/api/v1.0/tools/proxy/https`), exactly as the Wave web UI does, so the library host contacts no third party. Returns `{"update": True, "version", "checksum", "date", "url", "changelog"}` or `{"update": False, "version"}`. Raises `AirOSDeviceConnectionError` when the device cannot reach the server (the device then answers HTTP 500, e.g. when it has no gateway or DNS configured).
   - `async_wave_update_check(session, firmware)`: The same check made from the caller's host instead, for a known firmware build string (`host.firmware` in `WaveData`). It contacts Ubiquiti's server directly, so only use it when that is wanted, with a certificate-verifying session.
 

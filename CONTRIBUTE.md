@@ -33,3 +33,14 @@ The best way to share your data is to remove any data that is not necessary for 
 ### Examples
 
 See `fixtures/userdata` for examples of shared information
+
+## Share the public identification
+
+Newer firmware tells which device it is without logging in. This helps the library pick the right way to talk to your device, so please share it too, even if your device already works.
+
+- Open `/api/v1.0/public/device` on your device, e.g. `https://192.168.1.10/api/v1.0/public/device`, in a browser where you are **not** logged in (a private window), or run `curl -k https://192.168.1.10/api/v1.0/public/device`
+- Share the output, together with the model and firmware version of the device
+- If the page shows an error or a login page, share that too (older firmware such as airOS 6 is expected not to have it)
+- The answer normally holds no personal data; if you see a `mac`, redact it as described above
+
+See `fixtures/userdata/public_device` for examples

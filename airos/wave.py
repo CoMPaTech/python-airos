@@ -20,7 +20,7 @@ from urllib.parse import urlsplit
 
 import aiohttp
 
-from .base import AirOS, _build_base_url
+from .base import AirOS
 from .data import (
     DerivedWirelessMode,
     DerivedWirelessRole,
@@ -53,9 +53,6 @@ WAVE_FW_UPDATE_URL = "https://fw-update.ubnt.com/api/firmware"
 WAVE_FW_UPDATE_TIMEOUT = 30
 # The device fetches the list itself, allow it some extra time (web UI: 60 s)
 WAVE_PROXY_TIMEOUT = 60
-
-# Unauthenticated detection probe, kept short (runs during setup flows)
-WAVE_PROBE_TIMEOUT = 10
 
 
 class AirOSWave(AirOS[WaveData]):
@@ -301,30 +298,6 @@ class AirOSWave(AirOS[WaveData]):
     async def discard(self) -> bool:
         """Discard a staged firmware. Not supported on Wave."""
         raise AirOSNotSupportedError("Firmware discard not supported on Wave.")
-
-
-async def async_is_wave(
-    host: str, session: aiohttp.ClientSession, use_ssl: bool = True
-) -> bool:
-    """Return True if host answers the (unauthenticated) Wave device endpoint."""
-    url = f"{_build_base_url(host, use_ssl)}{WAVE_API_PATH}/public/device"
-    try:
-        async with session.request(
-            "GET",
-            url,
-            allow_redirects=False,
-            timeout=aiohttp.ClientTimeout(total=WAVE_PROBE_TIMEOUT),
-        ) as response:
-            if response.status != 200:
-                return False
-            data = json.loads(await response.text())
-    except (TimeoutError, aiohttp.ClientError, ValueError) as err:
-        _LOGGER.debug("No Wave device at %s: %s", url, err)
-        return False
-    identification = data.get("identification") if isinstance(data, dict) else None
-    return (
-        isinstance(identification, dict) and identification.get("family") == WAVE_FAMILY
-    )
 
 
 # --- Firmware update check ---

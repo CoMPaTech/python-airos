@@ -5,7 +5,9 @@ from typing import TypedDict
 
 import aiohttp
 
+from .airos6 import AirOS6
 from .airos8 import AirOS8
+from .base import async_get_identification
 from .exceptions import (
     AirOSConnectionAuthenticationError,
     AirOSConnectionSetupError,
@@ -15,7 +17,8 @@ from .exceptions import (
     AirOSKeyDataMissingError,
     AirOSTLSCompatibilityError,
 )
-from .wave import WAVE_FAMILY, AirOSWave, async_is_wave
+from .gigabeam import AirOSGigaBeam, is_gigabeam
+from .wave import WAVE_FAMILY, AirOSWave
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -38,6 +41,21 @@ class DetectDeviceData(TypedDict):
     family: str  # "airos" or "wave" (Wave firmware needs AirOSWave)
 
 
+type AirOSDeviceClass = type[AirOS6 | AirOS8 | AirOSGigaBeam | AirOSWave]
+
+
+def get_device_class(device_data: DetectDeviceData) -> AirOSDeviceClass:
+    """Return the client class for a device from its detection data."""
+    if device_data["family"] == WAVE_FAMILY:
+        return AirOSWave
+    # GigaBeam runs its own firmware line (v1.x), detect it by model
+    if is_gigabeam(device_data["devmodel"]):
+        return AirOSGigaBeam
+    if device_data["fw_major"] == 8:
+        return AirOS8
+    return AirOS6
+
+
 async def async_get_firmware_data(
     host: str,
     username: str,
@@ -47,10 +65,18 @@ async def async_get_firmware_data(
 ) -> DetectDeviceData:
     """Connect to a device and return the major firmware version.
 
-    When the airOS login or status fails in any way, the device is probed
-    for a Wave (e.g. Wave Nano) through its unauthenticated device endpoint;
-    Wave devices are reported with ``family == "wave"``.
+    The device's public identification picks the path: Wave devices (e.g.
+    Wave Nano) are reported with ``family == "wave"``. All others, airOS 8
+    ("airmax-ac") as well as devices without an identification (airOS 6,
+    GigaBeam), use the airOS login, which falls back to airOS 6.
     """
+    identification = await async_get_identification(host, session, use_ssl)
+    if identification is not None and identification.get("family") == WAVE_FAMILY:
+        return await _async_get_wave_firmware_data(
+            host, username, password, session, use_ssl
+        )
+    _LOGGER.debug("Detecting %s as airOS, identification: %s", host, identification)
+
     detect_device: AirOS8 = AirOS8(host, username, password, session, use_ssl)
 
     try:
@@ -60,12 +86,6 @@ async def async_get_firmware_data(
         _LOGGER.exception("TLS compatibility error during API call to %s", host)
         raise
     except AirOSException as err:
-        # Whatever the airOS attempt failed on (401, 404, an HTML page, ...),
-        # the device may be a Wave, which has its own API
-        if await async_is_wave(host, session, use_ssl):
-            return await _async_get_wave_firmware_data(
-                host, username, password, session, use_ssl
-            )
         message = _DETECTION_ERRORS.get(type(err), "Error")
         _LOGGER.exception("%s at %s", message, host)
         raise

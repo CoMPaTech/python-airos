@@ -9,6 +9,7 @@ from collections.abc import AsyncGenerator, Callable
 import copy
 from dataclasses import dataclass, field
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -28,7 +29,6 @@ from airos.helpers import async_get_firmware_data
 from airos.wave import (
     AirOSWave,
     _is_upgrade,
-    async_is_wave,
     async_wave_update_check,
     normalize_wave_status,
 )
@@ -496,48 +496,13 @@ async def test_unsupported(wave: AirOSWave, method: str, args: tuple[Any]) -> No
 
 # --- Detection ---
 @pytest.mark.asyncio
-async def test_is_wave(device: FakeDevice, session: aiohttp.ClientSession) -> None:
-    """The public device endpoint identifies the Wave family."""
-    device.on(
-        "GET",
-        f"{API}/public/device",
-        reply(payload={"identification": {"family": "wave", "model": "Wave-Nano"}}),
-    )
-    assert await async_is_wave(device.url, session, use_ssl=False) is True
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "handler",
-    [
-        reply(404),
-        reply(body="<html>airOS</html>"),
-        reply(payload={"identification": {"family": "ltu"}}),
-        reply(payload=["not", "a", "dict"]),
-    ],
-)
-async def test_is_not_wave(
-    device: FakeDevice, session: aiohttp.ClientSession, handler: Any
-) -> None:
-    """Anything but a Wave identification is not a Wave device."""
-    device.on("GET", f"{API}/public/device", handler)
-    assert await async_is_wave(device.url, session, use_ssl=False) is False
-
-
-@pytest.mark.asyncio
-async def test_is_wave_connection_error() -> None:
-    """Connection problems mean not a Wave device (no exception)."""
-    async with aiohttp.ClientSession() as own_session:  # not routed to the fake
-        assert await async_is_wave("http://127.0.0.1:1", own_session) is False
-
-
-@pytest.mark.asyncio
 async def test_get_firmware_data_wave(
-    device: FakeDevice, session: aiohttp.ClientSession
+    device: FakeDevice,
+    session: aiohttp.ClientSession,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Detection falls back to Wave when the airOS login is rejected."""
+    """Detection identifies a Wave before any airOS login."""
     raw = _raw()
-    device.on("POST", "/api/auth", reply(401))
     device.on(
         "GET",
         f"{API}/public/device",
@@ -555,32 +520,8 @@ async def test_get_firmware_data_wave(
         "mac": "00:00:5E:00:00:01",
         "family": "wave",
     }
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "auth_handler",
-    [
-        None,  # 404: airOS takes the v6 path and fails on /status.cgi
-        reply(body="<html>Wave</html>"),  # 200 HTML page
-    ],
-)
-async def test_get_firmware_data_wave_any_airos_failure(
-    device: FakeDevice, session: aiohttp.ClientSession, auth_handler: Any
-) -> None:
-    """Wave detection does not depend on how the airOS login fails."""
-    if auth_handler is not None:
-        device.on("POST", "/api/auth", auth_handler)
-    device.on(
-        "GET",
-        f"{API}/public/device",
-        reply(payload={"identification": {"family": "wave"}}),
-    )
-    _serve(device, _raw())
-    result = await async_get_firmware_data(
-        device.url, "user", "pass", session, use_ssl=False
-    )
-    assert result["family"] == "wave"
+    assert ("POST", "/api/auth") not in device.sent
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
 
 
 @pytest.mark.asyncio
@@ -600,7 +541,6 @@ async def test_get_firmware_data_wave_bad_password(
     device: FakeDevice, session: aiohttp.ClientSession
 ) -> None:
     """A Wave device with wrong credentials raises an authentication error."""
-    device.on("POST", "/api/auth", reply(401))
     device.on(
         "GET",
         f"{API}/public/device",

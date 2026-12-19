@@ -38,6 +38,12 @@ from .model_map import UispAirOSProductMapper
 
 _LOGGER = logging.getLogger(__name__)
 
+# Newer Ubiquiti firmware (airOS 8, Wave) identifies the device without a
+# login, e.g. {"identification": {"family": "airmax-ac", "model": "Loco5AC"}}
+PUBLIC_DEVICE_PATH = "/api/v1.0/public/device"
+# Kept short, the identification runs during setup flows
+IDENTIFY_TIMEOUT = 10
+
 AirOSDataModel = TypeVar("AirOSDataModel", bound=AirOSDataBaseClass)
 
 # POST /api/fw/download only returns once the image is fully downloaded and
@@ -318,7 +324,8 @@ class AirOS(ABC, Generic[AirOSDataModel]):
 
                 return json.loads(response_text)
         except aiohttp.ClientResponseError as err:
-            _LOGGER.error(
+            # Callers handle the raised error, e.g. the 404 of airOS 6 on /api/auth
+            _LOGGER.debug(
                 "Request to %s failed with status %s: %s", url, err.status, err.message
             )
             if err.status in [401, 403]:
@@ -652,3 +659,39 @@ def _is_tls_compatibility_error(err: aiohttp.ClientConnectorSSLError) -> bool:
         )
 
     return False
+
+
+async def async_get_identification(
+    host: str, session: aiohttp.ClientSession, use_ssl: bool = True
+) -> dict[str, Any] | None:
+    """Return the unauthenticated device identification, if the device has one.
+
+    Returns None when the device does not answer with one (older firmware such
+    as airOS 6, an HTML page, a redirect, a TLS problem or a timeout). Raises
+    AirOSDeviceConnectionError when the host cannot be reached at all.
+    """
+    url = f"{_build_base_url(host, use_ssl)}{PUBLIC_DEVICE_PATH}"
+    try:
+        async with session.request(
+            "GET",
+            url,
+            allow_redirects=False,
+            timeout=aiohttp.ClientTimeout(total=IDENTIFY_TIMEOUT),
+        ) as response:
+            if response.status != 200:
+                _LOGGER.debug(
+                    "No device identification at %s: %s", url, response.status
+                )
+                return None
+            data = json.loads(await response.text())
+    except aiohttp.ClientSSLError as err:
+        # Legacy airOS TLS is handled by the airOS login
+        _LOGGER.debug("No device identification at %s: %s", url, err)
+        return None
+    except aiohttp.ClientConnectorError as err:
+        raise AirOSDeviceConnectionError from err
+    except (TimeoutError, aiohttp.ClientError, ValueError) as err:
+        _LOGGER.debug("No device identification at %s: %s", url, err)
+        return None
+    identification = data.get("identification") if isinstance(data, dict) else None
+    return identification if isinstance(identification, dict) else None

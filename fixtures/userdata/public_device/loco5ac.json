@@ -1,0 +1,9 @@
+{
+  "identification": {
+    "product": "NanoStation 5AC loco",
+    "model": "Loco5AC",
+    "subsystemID": "e7fa",
+    "family": "airmax-ac"
+  },
+  "isFactoryDefault": false
+}

@@ -18,8 +18,11 @@ import pytest
 
 from airos.airos6 import AirOS6
 from airos.airos8 import AirOS8
+from airos.base import PUBLIC_DEVICE_PATH, async_get_identification
 import airos.exceptions
-from airos.helpers import async_get_firmware_data
+from airos.gigabeam import AirOSGigaBeam
+from airos.helpers import DetectDeviceData, async_get_firmware_data, get_device_class
+from airos.wave import AirOSWave
 
 # pylint: disable=redefined-outer-name
 
@@ -585,6 +588,101 @@ async def test_get_firmware_data_errors(
         await async_get_firmware_data(
             device.url, "user", "pass", session, use_ssl=False
         )
+
+
+@pytest.mark.asyncio
+async def test_get_identification(
+    device: FakeDevice, session: aiohttp.ClientSession
+) -> None:
+    """The public device endpoint returns the identification without a login."""
+    public_device = _fixture("userdata/public_device/loco5ac.json")
+    device.on("GET", PUBLIC_DEVICE_PATH, reply(payload=public_device))
+    assert (
+        await async_get_identification(device.url, session, use_ssl=False)
+        == public_device["identification"]
+    )
+
+
+@pytest.mark.parametrize(
+    "handler",
+    [
+        reply(404),
+        reply(body="<html>airOS</html>"),
+        reply(payload={"isFactoryDefault": False}),
+        reply(payload=["not", "a", "dict"]),
+    ],
+)
+@pytest.mark.asyncio
+async def test_get_identification_missing(
+    device: FakeDevice, session: aiohttp.ClientSession, handler: Handler
+) -> None:
+    """Devices without a usable identification return None."""
+    device.on("GET", PUBLIC_DEVICE_PATH, handler)
+    assert await async_get_identification(device.url, session, use_ssl=False) is None
+
+
+@pytest.mark.asyncio
+async def test_get_identification_tls_error() -> None:
+    """A TLS problem returns None, the airOS login handles legacy TLS."""
+    session = MagicMock()
+    session.request.side_effect = _ssl_error("sslv3 alert handshake failure")
+    assert await async_get_identification("192.168.1.2", session) is None
+
+
+@pytest.mark.asyncio
+async def test_get_identification_unreachable() -> None:
+    """A host that cannot be reached raises without trying the login."""
+    async with aiohttp.ClientSession() as own_session:  # not routed to the fake
+        with pytest.raises(airos.exceptions.AirOSDeviceConnectionError):
+            await async_get_identification("http://127.0.0.1:1", own_session)
+
+
+@pytest.mark.parametrize(
+    "public_device",
+    [
+        pytest.param(_fixture("userdata/public_device/loco5ac.json"), id="airos8"),
+        pytest.param({"identification": {"family": "ltu"}}, id="unknown_family"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_get_firmware_data_identified_airos(
+    device: FakeDevice, session: aiohttp.ClientSession, public_device: dict[str, Any]
+) -> None:
+    """A non-Wave identification continues with the airOS login."""
+    status = _fixture("userdata/loco5ac_ap-ptp.json")
+    device.on("GET", PUBLIC_DEVICE_PATH, reply(payload=public_device))
+    device.on("POST", "/api/auth", reply(payload={}))
+    device.on("GET", "/status.cgi", reply(payload=status))
+    result = await async_get_firmware_data(
+        device.url, "user", "pass", session, use_ssl=False
+    )
+
+    assert result["fw_major"] == 8
+    assert result["family"] == "airos"
+    assert len(device.sent[("GET", PUBLIC_DEVICE_PATH)]) == 1
+
+
+@pytest.mark.parametrize(
+    ("fw_major", "devmodel", "family", "expected"),
+    [
+        (8, "LiteBeam 5AC", "airos", AirOS8),
+        (6, "NanoStation loco M5", "airos", AirOS6),
+        (1, "GigaBeam", "airos", AirOSGigaBeam),
+        (4, "Wave Nano", "wave", AirOSWave),
+    ],
+)
+def test_get_device_class(
+    fw_major: int, devmodel: str, family: str, expected: type[Any]
+) -> None:
+    """The client class follows the detected family, model and firmware."""
+    device_data: DetectDeviceData = {
+        "fw_major": fw_major,
+        "mac": "00:00:5E:00:00:01",
+        "hostname": "device",
+        "devmodel": devmodel,
+        "family": family,
+    }
+    assert get_device_class(device_data) is expected
 
 
 @pytest.mark.asyncio
