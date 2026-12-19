@@ -2,13 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.8.1] - 2026-12-19
+
+### Added
+
+- `async_get_identification(host, session)` in `airos.base` returns the device's unauthenticated identification (`/api/v1.0/public/device`: `family`, `model`, `product`, ...) or `None`. Wave reports family `wave`, airOS 8 reports `airmax-ac` (seen on a NanoStation 5AC loco). A host that refuses the connection or cannot be resolved raises `AirOSDeviceConnectionError` right away; a timeout returns `None` after `IDENTIFY_TIMEOUT` (the airOS login is then tried). Reads at most `IDENTIFY_MAX_BYTES` (64 KiB) of the answer
+- `get_device_class(device_data)` in `airos.helpers` returns the client class (`AirOS6`, `AirOS8`, `AirOSGigaBeam` or `AirOSWave`) for the data `async_get_firmware_data` returns, so callers no longer combine `family`, `is_gigabeam()` and `fw_major` themselves
+
+### Changed
+
+- `async_get_firmware_data` reads the public identification first and picks the path from it: `wave` uses the Wave login, everything else (airOS 8, and devices without an identification such as airOS 6) uses the airOS login, which still falls back to airOS 6; GigaBeam is still recognised by model. A Wave no longer gets a failed airOS login, and a failed airOS login (wrong password, timeout) no longer triggers a Wave probe
+- A failed request (HTTP error status) is logged at debug level instead of error; the raised exception already tells the caller. For example, the `404` that airOS 6 answers on `/api/auth` before its own login no longer shows as an error at every setup
+
+### Removed
+
+- `async_is_wave` and `WAVE_PROBE_TIMEOUT` from `airos.wave`, which were only in 0.8.0: use `async_get_identification` (family `wave`) and `IDENTIFY_TIMEOUT` from `airos.base`
+
 ## [0.8.0] - 2026-12-18
 
 ### Added
 
 - Support for Ubiquiti Wave devices (Wave firmware, verified on a Wave Nano running 4.1.2 as PTP access point) through the new `AirOSWave` class returning `WaveData`, login and status only, point-to-point links
 - `WaveData` follows the GigaBeam layout: `wireless.radio_60ghz` / `radio_5ghz` (`WaveRadio`, a `RadioGBE` with Wave-only extras such as MCS, link score, EIRP and remote signal), `active_band` (`GBEBand`), `polling` link capacity, `antenna_gain`, `service_time` / `link_time` / `link_availability`, plus link traffic `rx_rate` / `tx_rate`
-- `async_get_firmware_data` probes for a Wave device whenever the airOS login or status fails (401, 404, HTML page, ...) and returns a new `family` key: `"wave"` or `"airos"`. The probe uses a 10 s timeout
+- `async_get_firmware_data` probes for a Wave device whenever the airOS login or status fails (401, 404, HTML page, ...) and returns a new `family` key: `"wave"` or `"airos"`. The probe uses a 10 s timeout. Replaced in 0.8.1 by a better approach: detection reads the public identification first, and the probe helpers `async_is_wave` and `WAVE_PROBE_TIMEOUT` were removed
 - `Wave Nano` (`Wave-Nano`) SKU in the model map
 - Wave detection also returns `devmodel` (added to `DetectDeviceData` in 0.7.0)
 - Opt-in Wave firmware check (experimental, the online update check is expected to change in a later release): with `AirOSWave(..., online_update_check=True)`, `update_check()` lets the device fetch Ubiquiti's firmware list through its HTTPS proxy, as the Wave web UI does (the library host contacts no third party), and returns the airOS update check keys; off by default (raises `AirOSNotSupportedError`). `async_wave_update_check()` makes the same check from the caller's host for a known firmware build
