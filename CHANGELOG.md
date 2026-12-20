@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- Wave firmware check: when the device cannot reach Ubiquiti's firmware server, this is logged at debug level instead of warning (the raised `AirOSDeviceConnectionError` already tells the caller). Home Assistant checks every Wave once a day, so a Wave without internet access no longer logs a warning every day
+- Wave firmware check: when the device cannot reach Ubiquiti's firmware server, this is logged at debug level instead of warning (the raised `AirOSDeviceConnectionError` already tells the caller). Home Assistant's upcoming Wave support (already in the hAirOS custom integration) checks every Wave once a day, so a Wave without internet access no longer logs a warning every day
 
 ### Added
 
