@@ -790,22 +790,31 @@ async def test_device_update_check_string_body(
     ],
 )
 async def test_device_update_check_bad_replies(
-    wave_fw: AirOSWave, device: FakeDevice, proxy: dict[str, Any], error: type
+    wave_fw: AirOSWave,
+    device: FakeDevice,
+    proxy: dict[str, Any],
+    error: type,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Failed or malformed proxy replies raise library exceptions."""
     await _logged_in(wave_fw, device, reply(payload=proxy))
     with pytest.raises(error):
         await wave_fw.update_check()
+    if error is airos.exceptions.AirOSDeviceConnectionError:
+        # A device without internet access fails every check: no warning
+        assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
 
 
 @pytest.mark.asyncio
 async def test_device_update_check_device_offline(
-    wave_fw: AirOSWave, device: FakeDevice
+    wave_fw: AirOSWave, device: FakeDevice, caplog: pytest.LogCaptureFixture
 ) -> None:
     """A device that cannot reach the server answers 500: connection error."""
     await _logged_in(wave_fw, device, reply(500))
     with pytest.raises(airos.exceptions.AirOSDeviceConnectionError):
         await wave_fw.update_check()
+    # A device without internet access fails every check: no warning
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
 
 
 @pytest.mark.asyncio
