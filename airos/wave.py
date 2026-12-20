@@ -254,8 +254,10 @@ class AirOSWave(AirOS[WaveData]):
             ) from err
         except AirOSConnectionSetupError as err:
             # The device answers 500 when it cannot fetch the list itself
-            # (e.g. no gateway or DNS configured on it)
-            _LOGGER.warning("The device could not fetch the firmware list")
+            # (e.g. no gateway or DNS configured on it). Debug only: a device
+            # without internet access fails every check, and the exception
+            # already tells the caller
+            _LOGGER.debug("The device could not fetch the firmware list")
             raise AirOSDeviceConnectionError(
                 "firmware server unreachable from the device"
             ) from err
@@ -421,7 +423,7 @@ def _proxy_body(reply: Any) -> Any:
         raise AirOSDataMissingError("invalid proxy reply")
     status = str(reply.get("statusCode")).split()
     if len(status) < 2 or status[1] != "200":
-        _LOGGER.warning(
+        _LOGGER.debug(
             "The device could not fetch the firmware list: %s",
             str(reply.get("statusCode")).strip(),
         )
@@ -465,7 +467,7 @@ async def async_wave_update_check(
             response.raise_for_status()
             data = json.loads(await response.text())
     except (TimeoutError, aiohttp.ClientError) as err:
-        _LOGGER.warning("Cannot reach the Ubiquiti firmware server: %s", err)
+        _LOGGER.debug("Cannot reach the Ubiquiti firmware server: %s", err)
         raise AirOSDeviceConnectionError("firmware server unreachable") from err
     except ValueError as err:
         _LOGGER.error("Invalid response from the Ubiquiti firmware server")

@@ -35,9 +35,10 @@ Async Python library (`airos` on PyPI) for Ubiquiti airOS, airMAX GigaBeam and W
   - Prefer what the device reports itself.
   - Unauthenticated detection probes use a short `aiohttp.ClientTimeout`.
 - **Firmware update checks (rework planned):** airOS 8 uses the device's own check, and GigaBeam doesn't support one yet.
-  - Wave's `online_update_check=True` (the device fetches the list through its HTTPS proxy) and `async_wave_update_check()` (the lookup runs from the caller's host) are experimental.
+  - Wave's `online_update_check=True` lets the device fetch the list through its HTTPS proxy. This is Wave's equivalent of the airOS 8 built-in check. Core HA doesn't support Wave yet (see `NOT_IN_HA` in `script/generate_supported_devices.py`), but the hAirOS custom integration turns the check on for every Wave and core's Wave support will do the same. A Wave without internet access fails every check: that is logged at debug level only, and the update entity shows as unavailable.
+  - `async_wave_update_check()` (the lookup runs from the caller's host) is experimental and unused by HA.
   - Planned: one opt-in setting with the same meaning for every family. It prefers the device's own check or proxy, and allows a lookup from the library host only when the caller opts in, for devices without internet access of their own (e.g. a remote site or a closed management network). Results keep the airOS keys (`update`, `version`, `checksum`, `date`, `url`, `changelog`).
-  - Until then, don't add new per-family flags or host-side lookups, and don't build on the Wave ones.
+  - Until then, don't add new per-family flags or host-side lookups, and don't build on `async_wave_update_check()`. When the setting lands, the Wave proxy becomes Wave's default device check, so `online_update_check=True` must keep working.
 - **No secrets in data:** never pass secrets through `raw_status()` or the models. For APIs that return configuration, keep an allowlist of the fields needed rather than a blocklist of secret keys.
 - **Python 3.14:** `except A, B:` (PEP 758) is valid syntax here and is used on purpose. Don't "fix" it.
 - **Errors:** map aiohttp and HTTP errors to the `airos.exceptions` types. HA maps those to setup, auth and not-ready states.
