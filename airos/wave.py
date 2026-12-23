@@ -524,6 +524,11 @@ def _compact(data: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in data.items() if v is not None}
 
 
+def _kbps(rate: Any) -> int | None:
+    """Convert a Wave traffic rate (bit/s) to kbps, None when absent."""
+    return round(rate / 1000) if isinstance(rate, int | float) else None
+
+
 def _max_cpu(cpus: Any) -> float | int | None:
     usages = [
         c["usage"]
@@ -705,8 +710,8 @@ def _wave_interfaces(raw_interfaces: Any, interface_stats: Any) -> list[dict[str
                     "mtu": status.get("mtu"),
                     "rx_bytes": counters.get("rxBytes"),
                     "tx_bytes": counters.get("txBytes"),
-                    "rx_rate": counters.get("rxRate"),
-                    "tx_rate": counters.get("txRate"),
+                    "rx_rate": _kbps(counters.get("rxRate")),
+                    "tx_rate": _kbps(counters.get("txRate")),
                 }
             )
         )
@@ -762,8 +767,8 @@ def normalize_wave_status(raw: dict[str, Any]) -> dict[str, Any]:
         "country": wireless_cfg.get("country"),
         "carrier_dropped": _dict(wireless_stats.get("carrierDrop")).get("dropped"),
         "combined_capacity": link_capacity.get("combined"),
-        "rx_rate": counters.get("rxRate"),
-        "tx_rate": counters.get("txRate"),
+        "rx_rate": _kbps(counters.get("rxRate")),
+        "tx_rate": _kbps(counters.get("txRate")),
         "remote": _wave_remote(remote_common),
     }
 

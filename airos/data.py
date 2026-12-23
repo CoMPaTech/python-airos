@@ -966,7 +966,8 @@ class WirelessGBE(AirOSDataClass):
 # Built from a Wave Nano on firmware 4.1.2 (AP, PTP). The device API is
 # nested; AirOSWave flattens it (see airos/wave.py) before deserializing.
 # Link related fields are optional as only a connected AP has been observed.
-# Rates and capacities are reported by the device in kbps.
+# Capacities are reported by the device in kbps, traffic rates in bit/s
+# (converted to kbps).
 
 
 @dataclass
@@ -1101,8 +1102,8 @@ class WaveInterface(AirOSDataClass):
     mtu: int | None = None
     rx_bytes: int | None = None
     tx_bytes: int | None = None
-    rx_rate: int | None = None
-    tx_rate: int | None = None
+    rx_rate: int | None = None  # kbps
+    tx_rate: int | None = None  # kbps
 
 
 @dataclass
