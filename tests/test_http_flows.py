@@ -663,6 +663,28 @@ async def test_get_firmware_data_identified_airos(
     assert len(device.sent[("GET", PUBLIC_DEVICE_PATH)]) == 1
 
 
+@pytest.mark.asyncio
+async def test_get_firmware_data_identified_airos6(
+    device: FakeDevice, session: aiohttp.ClientSession
+) -> None:
+    """An airOS 6 identification ("airmax-m") falls back to the v6 login."""
+    public_device = _fixture("userdata/public_device/powerbeam_m5_400_v6.3.24_XW.json")
+    device.on("GET", PUBLIC_DEVICE_PATH, reply(payload=public_device))
+    _mock_v6_login(device)
+    device.on(
+        "GET",
+        "/status.cgi",
+        reply(payload=_fixture("userdata/NanoStation_loco_M5_v6.3.16_XM_ap.json")),
+    )
+    result = await async_get_firmware_data(
+        device.url, "user", "pass", session, use_ssl=False
+    )
+
+    assert result["fw_major"] == 6
+    assert result["family"] == "airos"
+    assert len(device.sent[("GET", PUBLIC_DEVICE_PATH)]) == 1
+
+
 @pytest.mark.parametrize(
     ("fw_major", "devmodel", "family", "expected"),
     [

@@ -38,8 +38,10 @@ from .model_map import UispAirOSProductMapper
 
 _LOGGER = logging.getLogger(__name__)
 
-# Newer Ubiquiti firmware (airOS 8, Wave) identifies the device without a
-# login, e.g. {"identification": {"family": "airmax-ac", "model": "Loco5AC"}}
+# Ubiquiti firmware identifies the device without a login, e.g. airOS 8
+# {"identification": {"family": "airmax-ac", "model": "Loco5AC"}}, airOS 6
+# {"identification": {"family": "airmax-m", "model": "P5B-400"}} or Wave
+# {"identification": {"family": "wave", ...}}. Only Wave changes the login.
 PUBLIC_DEVICE_PATH = "/api/v1.0/public/device"
 # Kept short, the identification runs during setup flows
 IDENTIFY_TIMEOUT = 10
