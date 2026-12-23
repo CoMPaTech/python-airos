@@ -8,6 +8,10 @@ All notable changes to this project will be documented in this file.
 
 - Wave traffic rates (`rx_rate` / `tx_rate` of `wireless` and `interfaces`) are now in kbps as documented. The device reports them in bit/s, which was passed on unconverted, so they read 1000 times too high
 
+### Changed
+
+- Documented that airOS 6 also answers the public identification (`/api/v1.0/public/device`): a PowerBeam M5 400 on v6.3.24 (XW) reports `{"product": "PowerBeam M5", "model": "P5B-400", "family": "airmax-m"}`, without a firmware version. Detection is unchanged: every family except `wave` uses the airOS login with its airOS 6 fallback, and `fw_major` from the login still picks the class, since M-series hardware can also run airOS 8. Thanks `msemenkin`
+
 ## [0.8.2] - 2026-12-20
 
 ### Changed

@@ -66,9 +66,11 @@ async def async_get_firmware_data(
     """Connect to a device and return the major firmware version.
 
     The device's public identification picks the path: Wave devices (e.g.
-    Wave Nano) are reported with ``family == "wave"``. All others, airOS 8
-    ("airmax-ac") as well as devices without an identification (airOS 6,
-    GigaBeam), use the airOS login, which falls back to airOS 6.
+    Wave Nano) are reported with ``family == "wave"``. All others, such as
+    airOS 8 ("airmax-ac"), airOS 6 ("airmax-m") and devices without an
+    identification, use the airOS login, which falls back to airOS 6. The
+    family does not give the firmware version (M-series hardware can also
+    run airOS 8), so ``fw_major`` from the login decides the class.
     """
     identification = await async_get_identification(host, session, use_ssl)
     if identification is not None and identification.get("family") == WAVE_FAMILY:
