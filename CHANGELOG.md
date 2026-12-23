@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- Wave traffic rates (`rx_rate` / `tx_rate` of `wireless` and `interfaces`) are now in kbps as documented. The device reports them in bit/s, which was passed on unconverted, so they read 1000 times too high
+
 ## [0.8.2] - 2026-12-20
 
 ### Changed

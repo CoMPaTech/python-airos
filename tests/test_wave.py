@@ -306,7 +306,7 @@ async def test_status_wave_nano_ap_ptp(wave: AirOSWave, device: FakeDevice) -> N
     )
     assert wireless.polling.dl_capacity == 1000000
     assert wireless.polling.ul_capacity == 1000000
-    assert (wireless.rx_rate, wireless.tx_rate) == (137892, 80510)
+    assert (wireless.rx_rate, wireless.tx_rate) == (138, 81)
     assert (wireless.service_time, wireless.link_time) == (179753, 179753)
     assert wireless.link_availability == 100.0
 
@@ -419,6 +419,14 @@ def test_zero_traffic_rates_kept() -> None:
     }
     data = WaveData.from_dict(AirOSWave.derived_data(raw))
     assert (data.wireless.rx_rate, data.wireless.tx_rate) == (0, 0)
+
+
+def test_traffic_rates_in_kbps() -> None:
+    """Wave reports traffic rates in bit/s, the model has them in kbps."""
+    data = WaveData.from_dict(AirOSWave.derived_data(_raw("wave_nano_sta-ptp")))
+    assert (data.wireless.rx_rate, data.wireless.tx_rate) == (398, 6700)
+    ethernet = next(i for i in data.interfaces if i.ifname == "eth0")
+    assert (ethernet.rx_rate, ethernet.tx_rate) == (6629, 358)
 
 
 def test_backup_active_band() -> None:

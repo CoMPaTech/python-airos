@@ -44,10 +44,10 @@
       "name": "Ethernet Port",
       "plugged": true,
       "rx_bytes": 15179328673,
-      "rx_rate": 59214,
+      "rx_rate": 59,
       "speed": "1000-full",
       "tx_bytes": 303444060006,
-      "tx_rate": 100713,
+      "tx_rate": 101,
       "type": "ethernet"
     },
     {
@@ -58,10 +58,10 @@
       "name": "Data",
       "plugged": null,
       "rx_bytes": 357905840,
-      "rx_rate": 15377,
+      "rx_rate": 15,
       "speed": null,
       "tx_bytes": 365115680,
-      "tx_rate": 15178,
+      "tx_rate": 15,
       "type": "bridge"
     },
     {
@@ -72,10 +72,10 @@
       "name": "60 GHz",
       "plugged": null,
       "rx_bytes": 302569064067,
-      "rx_rate": 97730,
+      "rx_rate": 98,
       "speed": null,
       "tx_bytes": 16301740779,
-      "tx_rate": 68099,
+      "tx_rate": 68,
       "type": "wireless"
     },
     {
@@ -183,8 +183,8 @@
       "ram_usage": 49,
       "uptime": 235977
     },
-    "rx_rate": 137892,
+    "rx_rate": 138,
     "service_time": 179753,
-    "tx_rate": 80510
+    "tx_rate": 81
   }
 }
