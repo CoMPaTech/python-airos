@@ -15,7 +15,7 @@ Async Python library (`airos` on PyPI) for Ubiquiti airOS, airMAX GigaBeam and W
   | Wave (`/api/v1.0` JSON API) | `AirOSWave` (`airos/wave.py`) | `WaveData` | `family == "wave"` |
 
 - `airos/helpers.py`: `async_get_firmware_data()` detects the device. Callers choose the class on `family`, then `is_gigabeam()`, then `fw_major`.
-- `airos/data.py`: mashumaro dataclasses. Unknown enum values are logged and dropped, which only survives parsing on an optional field (see `REVIEW.md`).
+- `airos/data.py`: mashumaro dataclasses. An unknown enum value is logged with a request to report it, then dropped; on a required field the parse fails, on purpose: the library reads what it supports, and the value gets added as a member.
 - `airos/model_map.py`: product name to SKU. `SITE_MODELS` comes from the Ubiquiti store, `MANUAL_MODELS` from names that devices report. `tests/test_model_map.py` asserts the count.
 - `REVIEW.md`: the review checklist; `.claude/agents/reviewer.md`: the review agent for Claude Code. See [Review before you push](#review-before-you-push).
 

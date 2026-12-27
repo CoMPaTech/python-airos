@@ -47,7 +47,8 @@ Every sentence the change adds to the README, `CHANGELOG.md`, `AGENTS.md`, the i
 
 - Required or optional: check against the captured data in `fixtures/userdata/`. A field one firmware or model leaves out is optional.
 - Types after parsing: a bool compared with `"true"`, `1` vs `True`, a number sent as a string.
-- An enum parsed from device data goes through `_check_and_log_unknown_enum_value` in `__pre_deserialize__`. That helper logs the unknown value and deletes the key, so the parse only survives when the field is optional (`X | None = None`). On a required enum field (today `Host.netrole`, `Wireless.security`, `Wireless.ieeemode` and their airOS 6 twins) an unknown value still fails the whole parse. A new enum field is optional, or the PR says why not. Member values are spelled as the device sends them.
+- An enum parsed from device data goes through `_check_and_log_unknown_enum_value` in `__pre_deserialize__`, which logs the unknown value (asking the user to report it) and drops the key. On a required field the parse then fails, and that is intended: the library reads what it supports, and an unknown value is support to add, not something to read around. A field is optional only where a supported device really leaves it out.
+- A value seen in new device data becomes an enum member, spelled as the device sends it, with the fixture that shows it.
 - A new value lands in the right family class, and detection still picks the class on `family`, then `is_gigabeam()`, then `fw_major`.
 - 60 GHz devices keep the GigaBeam layout and the fallback rules in `AGENTS.md`: `polling` is `None` while the 60 GHz radio isn't linked, and is never filled in from the 5 GHz radio. Capacities and rates are in kbps.
 - An unsupported method keeps the shape `script/generate_supported_devices.py` reads: a body that is only `raise AirOSNotSupportedError(...)`.
@@ -90,6 +91,7 @@ These came up in bot reviews and were declined or don't apply here:
 - Upper bounds on dependencies: Home Assistant pins this library, not the other way round.
 - Redacted fixture values that look wrong or inconsistent: shifted coordinates, timestamps that don't match, an odd CPU load. They are redacted on purpose.
 - What a device does according to a capture the maintainer shared beats what the spec or a bot expects (e.g. the device wants the MAC URL-encoded, not parsed as a URL).
+- An unknown value in a required enum field failing the parse: intended (see Models and families). Don't propose making the field optional or adding a catch-all member.
 - "Make `derived_data` a staticmethod" and similar churn.
 - Review of a work-in-progress or debug branch that will be replaced.
 - `except A, B:` without parentheses (PEP 758) is valid on Python 3.14, the minimum here (`requires-python = ">=3.14"`).
